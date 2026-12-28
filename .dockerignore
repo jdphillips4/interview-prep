@@ -1,0 +1,11 @@
+# Only send Docker what the image needs. This also keeps secrets and private notes out of it.
+*
+!backend/mvnw
+!backend/pom.xml
+!backend/.mvn
+!backend/src/main
+!frontend
+frontend/node_modules
+frontend/dist
+**/.env*
+**/.DS_Store
