@@ -81,8 +81,8 @@ interview-prep/
 | `job_postings` | id, user_id, title, company, description, status, created_at | status: PROCESSING, NEEDS_REVIEW, READY, FAILED |
 | `skills` | id, canonical_name (unique), category, verified | Shared, for example "PostgreSQL". Names found by the AI start unverified and aren't listed publicly |
 | `skill_aliases` | alias (unique), skill_id | "Postgres" and "psql" map to PostgreSQL |
-| `job_skills` | job_id, skill_id, importance, evidence, on_resume | Unique on (job_id, skill_id); evidence is a short quote from the posting |
-| `cards` | id, skill_id, owner_id (null = shared), question, answer, difficulty, status, generator_version | status: ACTIVE, FLAGGED, RETIRED |
+| `job_skills` | job_id, skill_id, importance, evidence, on_resume | Unique on (job_id, skill_id); evidence is a short quote from the posting, or null if the user added the skill |
+| `cards` | id, skill_id, owner_id (null = shared), question, answer, difficulty, status, generator_version | status: ACTIVE, FLAGGED, RETIRED. Cards for unverified skills are private to the user |
 | `user_cards` | user_id, card_id, ease, interval_days, repetitions, due_at | Unique on (user_id, card_id) |
 | `reviews` | id (made by the client), user_id, card_id, rating, reviewed_at | The client id stops double submits |
 | `card_flags` | user_id, card_id, reason | Unique on (user_id, card_id) |
@@ -103,7 +103,7 @@ Index at least `user_cards(user_id, due_at)`, `tasks(status, run_after)`, and `j
 | POST | `/api/jobs` | Save a job; returns 202 and starts extraction |
 | GET | `/api/jobs`, `/api/jobs/{id}` | List and detail, including status |
 | DELETE | `/api/jobs/{id}` | Remove a job |
-| POST | `/api/jobs/{id}/retry` | Try a failed job again |
+| POST | `/api/jobs/{id}/retry` | Try again to find skills or make cards, whichever failed |
 | PUT | `/api/jobs/{id}/skills` | Confirm or correct skills; starts card generation |
 | GET | `/api/jobs/{id}/readiness` | Progress by skill |
 | GET | `/api/reviews/due` | Cards due now, optionally for one job |

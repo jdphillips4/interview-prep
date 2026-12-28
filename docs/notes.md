@@ -6,7 +6,7 @@ A plain-language reference for how this project works and why. Updated at each s
 
 Paste a job description and your resume. The app finds the skills the job needs, shows which ones your resume is missing, and builds flashcards to study them.
 
-**Built so far:** accounts, saved jobs and resumes, and finding the skills in each job in the background.
+**Built so far:** accounts, saved jobs and resumes, finding and correcting the skills in each job, making flashcards for them, and reviewing the cards.
 
 ```text
 Browser -> Vite dev server (5173) -> Spring Boot (8080) -> Postgres in Docker (5433)
@@ -134,6 +134,32 @@ Browser: asks for the job every 2 seconds until it's no longer PROCESSING
 - **Verified skills:** the AI can add names we don't have, and those come from someone's private posting. They stay `verified = false` and aren't shown in the public skill list, because a posting could name a secret project.
 - **Tokens and context:** a token is a piece of text, about 4 letters in English. The context is how many tokens the model can hold at once. A bigger context uses more memory, so we ask for only what each posting needs.
 
+## Making and sharing cards
+
+What happens when you confirm a job's skills:
+
+```text
+PUT /api/jobs/7/skills
+  -> one transaction: save the list, mark the job READY,
+     add a task for each skill without cards, copy existing cards into your deck
+
+Worker, one task per skill
+  -> ask the AI for 5 cards, check them
+  -> one transaction: save the cards, add them to the deck of everyone waiting, mark the task done
+
+Browser: asks for the job every 2 seconds while any skill is still "Making cards…"
+```
+
+- **Card and deck:** `cards` holds each question once. `user_cards` is your deck: one row per card you study, with your own progress. Many users can share a card without copying it.
+- **What the AI is told:** only the skill's name, category and difficulty. `generateCards` takes a `CardTopic` with just those three fields, so there is no way to pass in job or resume text by accident.
+- **Shared or private (`owner_id`):** null means everyone can get the card. A verified skill, such as Java, gets shared cards. An unverified name may come from someone's private posting, so its cards belong only to that user.
+- **Checking the cards:** `CardGenerator` drops cards that are empty, too long, or repeat a question. With fewer than 3 good ones, the task fails and tries again. These checks can't tell whether an answer is true.
+- **One task for many users:** the idempotency key for shared cards has no user in it, such as `generate_cards:skill:12`. Two people who confirm Java at the same time share one task and one AI call.
+- **Race condition:** a bug that depends on timing. Suppose the worker is saving the Java cards just as you confirm Java. You could look before its cards are saved, while it looks before your job is saved, and you'd get no cards.
+- **How we close that gap:** `DeckService.addSkills` adds the task before it looks for cards. That locks the task's row, and the worker needs the same row to finish. So one waits for the other, and the second always sees what the first did. A test fails if the two steps are swapped.
+- **Deadlock:** two transactions that each wait for a row the other has locked. We always lock skills in id order, so that can't happen here.
+- **`PUT` replaces:** the browser sends the full skill list, not the changes. Sending it twice gives the same result.
+
 ## React and the frontend
 
 
@@ -153,6 +179,11 @@ Browser: asks for the job every 2 seconds until it's no longer PROCESSING
 - **Derived value:** something worked out during rendering instead of stored. On the resume page, the text box shows `draft ?? resume?.content ?? ''`: your unsaved edit if there is one, otherwise the saved resume, otherwise nothing. Storing a second copy would mean keeping both in step.
 - **Polling (`refetchInterval`):** asking the server again on a timer. The job page checks every 2 seconds while the job is processing, then stops.
 - **Invalidating a query:** marks cached data as out of date so it loads again. After adding a job, we invalidate the job list.
+- **Editing a copy:** `SkillEditor` copies the job's skills into its own state. You can change your mind freely, and nothing is saved until you confirm.
+- **New arrays instead of changes:** `setSkills([...skills, added])` makes a new array. React compares old and new to decide whether to render, so changing the old array in place could show nothing.
+- **`mutation.mutate` and `isPending`:** `useMutation` sends a change and keeps track of it, so the page can show "Saving…" or an error without extra state.
+- **Search parameter:** the part of the address after `?`. `/review?jobId=7` reviews one job, and `useSearchParams()` reads it. The link can be bookmarked.
+- **`staleTime: Infinity` on the review page:** normally TanStack Query may reload data when you come back to the tab. In a session that would swap the cards while you're studying.
 - **URL parameter:** in the route `/jobs/:jobId`, `useParams()` gives the component the `jobId` from the address.
 - **React Router:** shows a different component for each URL without reloading the page.
 - **`RequireLogin` and `Outlet`:** `RequireLogin` wraps the private pages. `Outlet` marks where the page goes. This only decides what to show. The real protection is on the server, because anyone can change code running in their own browser.
@@ -163,6 +194,62 @@ Browser: asks for the job every 2 seconds until it's no longer PROCESSING
 - **Proxy:** in development, React is on port 5173 and Spring Boot is on 8080. Vite passes any `/api` request on to Spring Boot, so the browser only sees one address.
 - **Origin and CORS:** an origin is the protocol, host and port together. Browsers limit requests between different origins, and CORS is how a server allows them. With the proxy everything shares one origin, so we don't need CORS.
 - **TypeScript strict mode:** turns on the stricter type checks. For example, we must handle a value that could be `null` before using it.
+
+## The review card, in detail
+
+`ReviewCard.tsx` shows one flashcard. `ReviewPage.tsx` runs the session: it loads up to 20 cards and decides which one is showing.
+
+### Who is in charge of what
+
+| Component | Remembers | Job |
+|---|---|---|
+| `ReviewSession` (in `ReviewPage`) | `position`: which card we're on | Load cards, save ratings, move to the next card |
+| `ReviewCard` | `isRevealed`, `reviewId` | Show the question, then the answer and rating buttons |
+
+The parent passes `card`, `onRate` and `isSaving` down as props. The card reports a rating by calling `onRate`. It doesn't know about the server or the other cards, so it's easy to understand and test. This is called "data down, events up".
+
+### Step by step
+
+1. `ReviewSession` renders `<ReviewCard key={card.cardId} card={card} … />`.
+2. React creates the card's state: `isRevealed` is `false`, and `reviewId` is a new random id.
+3. The question shows with a "Show answer" button. The answer isn't on the page at all yet.
+4. Clicking the button calls `setIsRevealed(true)`. React renders again, now with the answer and four ratings.
+5. Clicking a rating calls `onRate({ id, cardId, rating })`. The parent sends it to the server.
+6. While it saves, `isSaving` is `true` and the ratings are disabled.
+7. When it's saved, `position` goes up by one. The next card has a different `key`, so React throws the old component away and starts at step 1.
+
+### Worked example
+
+Three cards, with ids 11, 12 and 13:
+
+| What happens | `position` | Card's `key` | `isRevealed` | `reviewId` | Sent to the server |
+|---|---|---|---|---|---|
+| Page loads | 0 | 11 | false | `a1…` | |
+| Show answer | 0 | 11 | true | `a1…` | |
+| Click Good | 0 | 11 | true | `a1…` | `{id: a1…, cardId: 11, rating: GOOD}` |
+| It's saved | 1 | 12 | false | `b2…` | |
+| Show answer, click Hard | 1 | 12 | true | `b2…` | `{id: b2…, cardId: 12, rating: HARD}` |
+| The server fails | 1 | 12 | true | `b2…` | |
+| Click Hard again | 1 | 12 | true | `b2…` | The same id again, so it can't be saved twice |
+| It's saved | 2 | 13 | false | `c3…` | |
+
+### Why it's built this way
+
+- **`key` resets the card.** Without it, React would reuse the component for the next card and keep `isRevealed = true`, so you'd see the next answer straight away. Resetting it by hand in an effect would show the wrong answer for a moment first.
+- **The id lives in state.** `useState(() => crypto.randomUUID())` runs that function only when the card first appears. A plain `const id = crypto.randomUUID()` would make a new id on every render, and a retry would then count as a second review.
+- **The parent says where to go, not "one further".** It calls `setPosition(next)` with a fixed number. If a double click finishes twice, both say "go to card 2". Adding one twice would skip a card.
+- **The database has the last word.** The primary key of `reviews` is `(user_id, id)`, and the insert says `ON CONFLICT DO NOTHING`. Disabling the buttons is only for looks, because a second click can land before React renders again.
+- **We wait for the server before moving on.** Moving immediately would feel a little faster, but a failed save would then be easy to miss.
+
+### Edge cases
+
+- **Double click:** two requests with one id. One row is saved.
+- **Two different ratings clicked quickly:** they share the id, so the first to reach the server counts.
+- **The save fails:** the card stays open with a message, and you choose again.
+- **The save worked but the reply got lost:** you choose again, the id is the same, and nothing is saved twice.
+- **The same card starts the next session:** "Keep going" follows a "Done!" screen with no card on it. The old component is gone, so the card starts hidden with a new id.
+- **Keyboard and screen readers:** the button you pressed disappears, which would normally lose your place. `focusOnAppear` is a ref callback: React calls it when the element appears, and it moves focus to the new question or answer. `tabIndex={-1}` lets code focus the text without adding a stop for the Tab key.
+- **Refreshing the page:** starts a new session. Saved ratings are safe, and those cards go to the back.
 
 ## Testing
 
@@ -193,6 +280,8 @@ Browser: asks for the job every 2 seconds until it's no longer PROCESSING
 | Session cookies, not JWTs | Logging out really ends the login, and scripts can't read the cookie |
 | Repositories without a plain `findById` | Forgetting the ownership check becomes impossible instead of just unlikely |
 | No length limit on the text boxes themselves | The browser would silently cut off a long paste. An error message is clearer |
+| Private cards for unverified skills | The skill's name could be a secret from someone's posting |
+| The browser makes each review's id | A retry or double click can be recognized as the same review |
 | Vite proxy, not CORS setup | Matches production, where Spring Boot will serve the React files from one origin |
 
 ## Known limits
@@ -204,7 +293,11 @@ Browser: asks for the job every 2 seconds until it's no longer PROCESSING
 - There's no password reset, because that also needs email.
 - The limit of 50 jobs per user is checked before saving, so several saves at the same moment could go slightly over. That does no harm.
 - Leaving the resume or job form with unsaved text loses it without a warning.
-- One worker does one task at a time, so many jobs saved at once wait in line.
+- One worker does one task at a time, so many jobs saved at once wait in line. A job with 10 new skills needs 10 AI calls, one after another.
+- Nothing checks that a card's answer is true. Hand-checking 100 cards is planned for milestone 8.
+- Making cards with a real model is only tested against a stand-in server so far.
+- Ratings are saved but don't affect the schedule until milestone 6. For now, unrated cards come first, then the ones rated longest ago.
+- There's no daily limit on AI use yet, which matters once a paid provider is connected.
 - After a crash, a task that was running waits up to 5 minutes for its lock to run out.
 - The local model needs about 4 GB of free memory. On a Mac with 8 GB, close other apps first.
 - Skills with the same meaning but no shared alias still count as two, such as "ReactJS library" and "React".
