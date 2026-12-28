@@ -6,7 +6,7 @@ A plain-language reference for how this project works and why. Updated at each s
 
 Paste a job description and your resume. The app finds the skills the job needs, shows which ones your resume is missing, and builds flashcards to study them.
 
-**Built so far (milestone 0, in progress):** a Postgres database with a `skills` table, a Spring Boot API that lists the skills, and a React skeleton.
+**Built so far (milestone 0, in progress):** a Postgres database with a `skills` table, a Spring Boot API that lists the skills, and a React page that shows them.
 
 ```text
 Browser -> Vite dev server (5173) -> Spring Boot (8080) -> Postgres in Docker (5433)
@@ -55,6 +55,13 @@ SkillController -> SkillService -> SkillRepository -> Postgres
 ## React and the frontend
 
 - **Component:** a function that returns what to show on screen. `App` is our first one. The HTML-like syntax is called JSX.
+- **Props:** the inputs a parent passes to a component, like arguments to a function.
+- **Hook:** a function starting with `use` that gives a component abilities such as remembering data. Hooks must run in the same order every time, so call them at the top of the component, never inside an `if`.
+- **Re-render:** when a component's data changes, React calls the function again and updates the parts of the page that differ. `SkillsPage` first returns the loading message, then runs again and returns the list.
+- **`key`:** in a list, tells React which item is which between renders. We use the skill's `id`.
+- **TanStack Query (`useQuery`):** loads server data and tracks whether it's loading, failed or ready, so we don't manage that by hand. `queryKey` names the data in the cache and `queryFn` fetches it.
+- **`QueryClientProvider`:** wraps the app in `main.tsx` and shares one cache with every component inside it.
+- **`response.ok`:** `fetch` only fails by itself on network problems. A 500 still counts as a response, so `fetchSkills` checks for it and throws an error.
 - **Vite:** runs the frontend in development, updates the browser when a file is saved, and builds the final files for production.
 - **Proxy:** in development, React is on port 5173 and Spring Boot is on 8080. Vite passes any `/api` request on to Spring Boot, so the browser only sees one address.
 - **Origin and CORS:** an origin is the protocol, host and port together. Browsers limit requests between different origins, and CORS is how a server allows them. With the proxy everything shares one origin, so we don't need CORS.
@@ -67,6 +74,7 @@ SkillController -> SkillService -> SkillRepository -> Postgres
 - **MockMvc:** sends requests to the API inside a test, without starting a web server.
 - **Vitest:** runs the frontend tests, as JUnit does for Java.
 - **jsdom:** a simulated browser page, so component tests don't need to open a real browser.
+- **Mock:** a stand-in used in tests. Frontend tests replace `fetch`, so they can produce a server error on demand and don't need the backend.
 - **React Testing Library:** finds things the way a user would, such as "the heading called Interview Prep", not by CSS class.
 
 ## Decisions
@@ -79,4 +87,5 @@ SkillController -> SkillService -> SkillRepository -> Postgres
 
 ## Known limits
 
+- `fetchSkills` trusts that the API returns the shape in the `Skill` type. TypeScript types don't exist when the app runs, so nothing checks the JSON. The frontend type and the backend `SkillResponse` must be changed together.
 - Skill names are case-sensitive, so "Java" and "java" would count as different skills. Handle this in milestone 3, when the AI starts suggesting names.
