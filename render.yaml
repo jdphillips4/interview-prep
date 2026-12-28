@@ -1,0 +1,39 @@
+# Tells Render (https://render.com) what to run. Changes here apply after merging to main.
+services:
+  - type: web
+    name: interview-prep
+    runtime: docker
+    plan: 0.5c-512mb
+    healthCheckPath: /api/health
+    # Deploy main only after its GitHub checks pass.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: interview-prep-db
+          property: connectionString
+      - key: AI_PROVIDER
+        value: claude
+      # A secret. Render asks for it once, and it's never stored in this repo.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # A hosted AI answers much faster than a local one, so a crashed task can restart sooner.
+      - key: AI_TIMEOUT
+        value: 60s
+      - key: WORKER_LOCK_DURATION
+        value: 90s
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      # Render's proxy handles HTTPS and tells us who the visitor is.
+      - key: FORWARD_HEADERS
+        value: native
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+
+databases:
+  - name: interview-prep-db
+    plan: 0.1c-256mb
+    postgresMajorVersion: "18"
+    diskSizeGB: 1
+    # Only our own service can connect, not the internet.
+    ipAllowList: []

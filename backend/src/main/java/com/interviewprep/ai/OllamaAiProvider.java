@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Runs a model on this computer through Ollama (https://ollama.com). */
@@ -25,6 +24,8 @@ class OllamaAiProvider implements AiProvider {
 
 	private final RestClient http;
 
+	private final AnswerParser answers;
+
 	private final JsonMapper json;
 
 	private final String model;
@@ -35,6 +36,7 @@ class OllamaAiProvider implements AiProvider {
 		JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(client);
 		requests.setReadTimeout(timeout);
 		this.http = RestClient.builder().baseUrl(url).requestFactory(requests).build();
+		this.answers = new AnswerParser(json);
 		this.json = json;
 		this.model = model;
 	}
@@ -43,22 +45,14 @@ class OllamaAiProvider implements AiProvider {
 	public Answer<List<SuggestedSkill>> extractSkills(String title, String description) {
 		ChatResponse response = chat(SkillPrompt.INSTRUCTIONS, SkillPrompt.posting(title, description),
 				SkillPrompt.ANSWER_SCHEMA);
-		List<SuggestedSkill> skills = parse(response.message().content(), SkillPrompt.SkillAnswer.class).skills();
-		if (skills == null) {
-			throw AiException.badOutput();
-		}
-		return new Answer<>(skills, model, response.promptEvalCount(), response.evalCount());
+		return new Answer<>(answers.skills(response.message().content()), model, response.promptEvalCount(), response.evalCount());
 	}
 
 	@Override
 	public Answer<List<SuggestedCard>> generateCards(CardTopic topic) {
 		ChatResponse response = chat(CardPrompt.INSTRUCTIONS, json.writeValueAsString(CardPrompt.input(topic)),
 				CardPrompt.ANSWER_SCHEMA);
-		List<SuggestedCard> cards = parse(response.message().content(), CardPrompt.CardAnswer.class).cards();
-		if (cards == null) {
-			throw AiException.badOutput();
-		}
-		return new Answer<>(cards, model, response.promptEvalCount(), response.evalCount());
+		return new Answer<>(answers.cards(response.message().content()), model, response.promptEvalCount(), response.evalCount());
 	}
 
 	private ChatResponse chat(String instructions, String input, Map<String, Object> answerSchema) {
@@ -82,7 +76,7 @@ class OllamaAiProvider implements AiProvider {
 		catch (RestClientException ex) {
 			throw AiException.unavailable(ex);
 		}
-		ChatResponse response = parse(body, ChatResponse.class);
+		ChatResponse response = answers.parse(body, ChatResponse.class);
 		if (response.message() == null || !"stop".equals(response.doneReason())) {
 			// "length" means the answer was cut off.
 			throw AiException.badOutput();
@@ -97,20 +91,6 @@ class OllamaAiProvider implements AiProvider {
 	static int contextTokens(String instructions, String input) {
 		int needed = (instructions.length() + input.length()) / 3 + MAX_ANSWER_TOKENS;
 		return Math.ceilDiv(needed, 1024) * 1024;
-	}
-
-	private <T> T parse(String text, Class<T> type) {
-		try {
-			T value = (text == null) ? null : json.readValue(text, type);
-			if (value == null) {
-				throw AiException.badOutput();
-			}
-			return value;
-		}
-		catch (JacksonException ex) {
-			// Not passing on the cause, because its message can quote the text.
-			throw AiException.badOutput();
-		}
 	}
 
 	private record ChatResponse(Message message, @JsonProperty("done_reason") String doneReason,

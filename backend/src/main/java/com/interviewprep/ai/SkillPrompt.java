@@ -26,10 +26,11 @@ final class SkillPrompt {
 			- List each skill once. If there are no technical skills, return an empty list.
 			""";
 
-	static final Map<String, Object> ANSWER_SCHEMA = Map.of("type", "object", "required", List.of("skills"),
+	static final Map<String, Object> ANSWER_SCHEMA = Map.of("type", "object", "additionalProperties", false, "required", List.of("skills"),
 			"properties",
 			Map.of("skills", Map.of("type", "array", "items",
-					Map.of("type", "object", "required", List.of("name", "category", "importance", "evidence"),
+					Map.of("type", "object", "additionalProperties", false, "required",
+							List.of("name", "category", "importance", "evidence"),
 							"properties",
 							Map.of("name", Map.of("type", "string"), "category",
 									Map.of("type", "string", "enum", SkillExtractor.CATEGORIES), "importance",

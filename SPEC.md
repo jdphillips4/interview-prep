@@ -86,6 +86,7 @@ interview-prep/
 | `user_cards` | user_id, card_id, ease, interval_days, repetitions, due_at | Unique on (user_id, card_id) |
 | `reviews` | id (made by the client), user_id, card_id, rating, reviewed_at | The client id stops double submits |
 | `card_flags` | user_id, card_id, reason | Unique on (user_id, card_id) |
+| `ai_usage` | user_id, used_on, kind, used | Counts AI work per user per day, for the daily limits |
 | `tasks` | id, type, payload, idempotency_key (unique), status, attempts, run_after, locked_until, last_error | The background queue |
 
 Index at least `user_cards(user_id, due_at)`, `tasks(status, run_after)`, and `job_postings(user_id)`.
@@ -110,6 +111,7 @@ Index at least `user_cards(user_id, due_at)`, `tasks(status, run_after)`, and `j
 | POST | `/api/reviews` | Submit a rating with a client-made id |
 | POST | `/api/cards` | Write your own private card |
 | POST | `/api/cards/{id}/flag` | Report a bad card |
+| GET | `/api/health` | Tells the host the app is up |
 | DELETE | `/api/me` | Delete the account and its private data |
 
 Errors use one consistent JSON shape. Asking for another user's data returns 404.
@@ -199,10 +201,10 @@ Do one at a time. Each ends with passing tests, a commit, and an updated results
 | 2 | Save, list, view, and delete jobs and a resume | Works in the browser with validation errors shown |
 | 3 | Task queue and skill extraction, fake AI first, then Ollama | Killing the app mid-task loses nothing and duplicates nothing |
 | 4 | Skill editor, card generation, basic review screen | Paste a job, get cards, review them |
-| 5 | **Deploy** with a hosted AI provider | 5 classmates can use the live link |
+| 5 | **Deploy** with a hosted AI provider and daily usage limits | 5 classmates can use the live link |
 | 6 | SM-2 scheduling and due cards | Scheduling tests pass and missed cards return |
 | 7 | Resume gap analysis and readiness page | Progress updates after a review |
-| 8 | Card reuse, flags, usage limits, AI quality check | Precision, recall, and reuse rate are in the log |
+| 8 | Card reuse, flags, AI quality check | Precision, recall, and reuse rate are in the log |
 | 9 | Changes based on user feedback, load test, README, demo video | At least one feature changed because of feedback |
 
 **Stop-early line:** after milestone 5 you have a live full-stack project worth putting on a resume. After milestone 7 you have the full version of the idea.

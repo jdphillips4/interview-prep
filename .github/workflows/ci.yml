@@ -54,3 +54,21 @@ jobs:
       # The build script type-checks first.
       - name: Type check and build
         run: npm run build
+
+  # Checks that the image we deploy builds and starts.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build -t interview-prep .
+      - name: Start it with an empty database, in 512 MB
+        run: |
+          docker network create check
+          docker run -d --name db --network check -e POSTGRES_USER=app -e POSTGRES_PASSWORD=check -e POSTGRES_DB=app postgres:18.7
+          timeout 60 sh -c 'until docker exec db pg_isready -h 127.0.0.1 -U app; do sleep 1; done'
+          docker run -d --name app --network check --memory 512m --memory-swap 512m -p 8080:10000 \
+            -e PORT=10000 -e DATABASE_URL=postgresql://app:check@db/app interview-prep
+          timeout 120 sh -c 'until curl -sf http://localhost:8080/api/health; do sleep 2; done' || (docker logs app; exit 1)
+          curl -sf http://localhost:8080/jobs/1 | grep 'id="root"'

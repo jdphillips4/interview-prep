@@ -31,7 +31,7 @@ def sql(query, db='crash_test'):
 
 def start_app(log):
     env = dict(os.environ, DB_NAME='crash_test', AI_PROVIDER='fake', AI_FAKE_DELAY='400ms', AI_TIMEOUT='1s',
-               WORKER_LOCK_DURATION='2s')
+               WORKER_LOCK_DURATION='2s', JOBS_PER_DAY='1000')
     app = subprocess.Popen(['java', '-jar', 'target/backend-0.0.1-SNAPSHOT.jar'], cwd='backend', env=env,
                            stdout=log, stderr=log)
     for _ in range(300):

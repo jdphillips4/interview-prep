@@ -24,10 +24,10 @@ final class CardPrompt {
 			- Don't write yes-or-no questions, and don't give the answer away in the question.
 			""";
 
-	static final Map<String, Object> ANSWER_SCHEMA = Map.of("type", "object", "required", List.of("cards"),
+	static final Map<String, Object> ANSWER_SCHEMA = Map.of("type", "object", "additionalProperties", false, "required", List.of("cards"),
 			"properties",
 			Map.of("cards", Map.of("type", "array", "items",
-					Map.of("type", "object", "required", List.of("question", "answer"), "properties",
+					Map.of("type", "object", "additionalProperties", false, "required", List.of("question", "answer"), "properties",
 							Map.of("question", Map.of("type", "string"), "answer", Map.of("type", "string"))))));
 
 	private CardPrompt() {
