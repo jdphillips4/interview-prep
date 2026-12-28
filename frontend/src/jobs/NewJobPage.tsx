@@ -44,6 +44,7 @@ export function NewJobPage() {
         error={fields.description}
         hint="Paste the full text of the posting, up to 20,000 characters."
       />
+      <p>We send this text to an AI to find the skills. Leave out anything private.</p>
       <button type="submit" disabled={mutation.isPending}>
         {mutation.isPending ? 'Saving…' : 'Save job'}
       </button>

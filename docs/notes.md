@@ -6,7 +6,7 @@ A plain-language reference for how this project works and why. Updated at each s
 
 Paste a job description and your resume. The app finds the skills the job needs, shows which ones your resume is missing, and builds flashcards to study them.
 
-**Built so far:** accounts, saving job descriptions and a resume, and deleting any of it. The skills table exists but isn't connected to jobs yet.
+**Built so far:** accounts, saved jobs and resumes, and finding the skills in each job in the background.
 
 ```text
 Browser -> Vite dev server (5173) -> Spring Boot (8080) -> Postgres in Docker (5433)
@@ -96,7 +96,46 @@ POST /api/auth/login
 - **Keeping private text out of the logs:** Postgres errors can quote the whole failed row, so we turned that off. Request records hide their contents in `toString()`. A test covers the Postgres part.
 - **XSS (cross-site scripting):** a pasted job description could contain a `<script>`. React shows text as text, so it never runs.
 
+## Background tasks
+
+What happens when you save a job:
+
+```text
+POST /api/jobs
+  -> one transaction: save the job (PROCESSING) and add a task     -> 202 Accepted
+
+Worker, every second
+  -> transaction 1: claim a task, set locked_until
+  -> no transaction: ask the AI (seconds to minutes), check the answer
+  -> transaction 2: mark the task done and save the skills (NEEDS_REVIEW)
+
+Browser: asks for the job every 2 seconds until it's no longer PROCESSING
+```
+
+- **Why a queue:** an AI call is slow and sometimes fails. Doing it inside the web request would leave the user waiting, and closing the tab or restarting the app would lose the work.
+- **202 Accepted:** the HTTP status for "saved, and we're working on it".
+- **Transactional enqueue:** the job and its task are saved in one transaction. With a separate queue service, the app could crash between saving the job and sending the message, leaving a job that never gets processed.
+- **`FOR UPDATE SKIP LOCKED`:** `FOR UPDATE` locks the row a worker picks. `SKIP LOCKED` makes other workers pass over locked rows and take the next one. Without it they would wait in line for the same row.
+- **Lock duration (`locked_until`):** a claim lasts 5 minutes. If the app dies, the time runs out and the task can be claimed again. It must be longer than the longest AI call, and the app refuses to start if it isn't.
+- **Why no transaction during the AI call:** an open transaction holds a database connection. Ten slow AI calls would use up all ten connections, and the whole app would stop. `Propagation.NEVER` makes Spring throw an error if we ever get this wrong.
+- **At-least-once:** a task can run twice, for example if the app dies after the AI answers but before saving. We don't try to prevent that. We make a second run harmless.
+- **Idempotent:** doing it twice has the same effect as doing it once. Three things give us that: a unique key per task, saving results in the same transaction that marks the task done, and a primary key that allows each skill once per job.
+- **Stale worker:** a worker so slow that another took over its task. Finishing requires the exact `locked_until` value it was given. The new claim changed that value, so the late result is dropped. The general name is a fencing token.
+- **Exponential backoff with jitter:** wait about 5, 10, 20, then 40 seconds between attempts. Doubling gives a struggling service time to recover. The random part (jitter) stops tasks that failed together from all retrying at the same moment.
+- **Retry or give up:** timeouts, rate limits and server errors may clear up, so we retry up to 5 attempts. An error like 400 means our request is wrong, so we fail right away and show a retry button.
+
+## Using an AI safely
+
+- **Provider interface:** the app only knows `AiProvider`. `FakeAiProvider` matches keywords for tests, and `OllamaAiProvider` runs a real model. A hosted one comes in milestone 5. `@ConditionalOnProperty` picks one from a setting.
+- **Structured output:** we send a JSON schema, and the model can only write JSON that fits it. The shape is guaranteed, but the content can still be wrong.
+- **Evidence check:** the AI must quote the posting for every skill. `SkillExtractor` looks for the quote in the posting, as whole words, and drops the skill if it isn't there. This catches made-up skills.
+- **Prompt injection:** text in a posting that tries to give the AI orders, such as "ignore your instructions". We mark the posting as data, but no prompt is a guarantee. The real protection is that the AI can't do anything except suggest skills, and every suggestion is checked.
+- **Skill names and aliases:** "postgres", "psql" and "PostgreSQL" all lead to one skill through the `skill_aliases` table. Case is ignored.
+- **Verified skills:** the AI can add names we don't have, and those come from someone's private posting. They stay `verified = false` and aren't shown in the public skill list, because a posting could name a secret project.
+- **Tokens and context:** a token is a piece of text, about 4 letters in English. The context is how many tokens the model can hold at once. A bigger context uses more memory, so we ask for only what each posting needs.
+
 ## React and the frontend
+
 
 
 
@@ -112,6 +151,7 @@ POST /api/auth/login
 - **Reusable components:** `TextField` and `ConfirmButton` are used on several pages, so labels, errors and "are you sure?" work the same everywhere.
 - **Conditional rendering:** a component returns different JSX depending on its data. `ConfirmButton` shows one button, or a question with two, depending on its `asking` state.
 - **Derived value:** something worked out during rendering instead of stored. On the resume page, the text box shows `draft ?? resume?.content ?? ''`: your unsaved edit if there is one, otherwise the saved resume, otherwise nothing. Storing a second copy would mean keeping both in step.
+- **Polling (`refetchInterval`):** asking the server again on a timer. The job page checks every 2 seconds while the job is processing, then stops.
 - **Invalidating a query:** marks cached data as out of date so it loads again. After adding a job, we invalidate the job list.
 - **URL parameter:** in the route `/jobs/:jobId`, `useParams()` gives the component the `jobId` from the address.
 - **React Router:** shows a different component for each URL without reloading the page.
@@ -131,6 +171,8 @@ POST /api/auth/login
 - **MockMvc:** sends requests to the API inside a test, without starting a web server.
 - **Vitest:** runs the frontend tests, as JUnit does for Java.
 - **jsdom:** a simulated browser page, so component tests don't need to open a real browser.
+- **Mutation testing:** break the code on purpose and check that a test fails. Removing the row lock makes two queue tests fail, so we know they really check it.
+- **Crash test:** `scripts/crash_test.py` kills the real app with `kill -9` while it works, then checks that every job finished exactly once.
 - **Mock:** a stand-in used in tests. Frontend tests replace `fetch`, so they can produce a server error on demand and don't need the backend.
 - **React Testing Library:** finds things the way a user would, such as "the heading called Interview Prep", not by CSS class.
 
@@ -162,4 +204,7 @@ POST /api/auth/login
 - There's no password reset, because that also needs email.
 - The limit of 50 jobs per user is checked before saving, so several saves at the same moment could go slightly over. That does no harm.
 - Leaving the resume or job form with unsaved text loses it without a warning.
-- Skill names are case-sensitive, so "Java" and "java" would count as different skills. Handle this in milestone 3, when the AI starts suggesting names.
+- One worker does one task at a time, so many jobs saved at once wait in line.
+- After a crash, a task that was running waits up to 5 minutes for its lock to run out.
+- The local model needs about 4 GB of free memory. On a Mac with 8 GB, close other apps first.
+- Skills with the same meaning but no shared alias still count as two, such as "ReactJS library" and "React".

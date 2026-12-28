@@ -79,7 +79,7 @@ interview-prep/
 | `users` | id, email (unique), password_hash, created_at | |
 | `resumes` | id, user_id (unique), content, updated_at | One per user, private |
 | `job_postings` | id, user_id, title, company, description, status, created_at | status: PROCESSING, NEEDS_REVIEW, READY, FAILED |
-| `skills` | id, canonical_name (unique), category | Shared, for example "PostgreSQL" |
+| `skills` | id, canonical_name (unique), category, verified | Shared, for example "PostgreSQL". Names found by the AI start unverified and aren't listed publicly |
 | `skill_aliases` | alias (unique), skill_id | "Postgres" and "psql" map to PostgreSQL |
 | `job_skills` | job_id, skill_id, importance, evidence, on_resume | Unique on (job_id, skill_id); evidence is a short quote from the posting |
 | `cards` | id, skill_id, owner_id (null = shared), question, answer, difficulty, status, generator_version | status: ACTIVE, FLAGGED, RETIRED |
@@ -103,6 +103,7 @@ Index at least `user_cards(user_id, due_at)`, `tasks(status, run_after)`, and `j
 | POST | `/api/jobs` | Save a job; returns 202 and starts extraction |
 | GET | `/api/jobs`, `/api/jobs/{id}` | List and detail, including status |
 | DELETE | `/api/jobs/{id}` | Remove a job |
+| POST | `/api/jobs/{id}/retry` | Try a failed job again |
 | PUT | `/api/jobs/{id}/skills` | Confirm or correct skills; starts card generation |
 | GET | `/api/jobs/{id}/readiness` | Progress by skill |
 | GET | `/api/reviews/due` | Cards due now, optionally for one job |
@@ -223,7 +224,7 @@ Only measured numbers go here, and only numbers from here go on the resume.
 | Card reuse rate | | | |
 | AI cost per job | | | |
 | p95 response time for due cards, with load and data size | | | |
-| Duplicates after crash and retry tests | | | |
+| Duplicates after crash and retry tests | 0 duplicated and 0 lost, out of 30 jobs | 2026-12-28 | `scripts/crash_test.py`: killed the local app with `kill -9` 12 times while it processed 30 jobs. 11 kills hit a running task. Fake AI, one worker |
 | Change made from feedback, before / after | | | |
 
 ## 12. Resume template

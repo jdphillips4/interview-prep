@@ -4,13 +4,19 @@ import { ApiError } from '../api/client'
 import { deleteJob, fetchJob } from '../api/jobs'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { errorMessage } from '../components/errors'
-import { jobKey, jobsKey } from './jobKeys'
+import { JobSkills } from './JobSkills'
+import { jobKey, jobsKey, pollInterval } from './jobKeys'
 
 export function JobPage() {
   const { jobId = '' } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { data: job, error } = useQuery({ queryKey: jobKey(jobId), queryFn: () => fetchJob(jobId) })
+  const { data: job, error } = useQuery({
+    queryKey: jobKey(jobId),
+    queryFn: () => fetchJob(jobId),
+    // Check again every 2 seconds until the background work is finished, then stop.
+    refetchInterval: (query) => (query.state.data?.status === 'PROCESSING' ? pollInterval : false),
+  })
   const deletion = useMutation({
     mutationFn: deleteJob,
     onSuccess: async () => {
@@ -42,6 +48,7 @@ export function JobPage() {
       <p>
         {job.company}. Saved {new Date(job.createdAt).toLocaleDateString()}.
       </p>
+      <JobSkills job={job} />
       <h3>Job description</h3>
       <p className="pasted">{job.description}</p>
       {deletion.isError && <p role="alert">{errorMessage(deletion.error)}</p>}

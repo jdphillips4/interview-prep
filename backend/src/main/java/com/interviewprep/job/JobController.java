@@ -24,8 +24,9 @@ public class JobController {
 		this.jobService = jobService;
 	}
 
+	/** 202 Accepted: the job is saved, and finding its skills happens in the background. */
 	@PostMapping
-	@ResponseStatus(HttpStatus.CREATED)
+	@ResponseStatus(HttpStatus.ACCEPTED)
 	public JobResponse create(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody CreateJobRequest body) {
 		return jobService.create(user.getId(), body);
 	}
@@ -38,6 +39,12 @@ public class JobController {
 	@GetMapping("/{id}")
 	public JobResponse get(@AuthenticationPrincipal CurrentUser user, @PathVariable Long id) {
 		return jobService.get(user.getId(), id);
+	}
+
+	@PostMapping("/{id}/retry")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	public JobResponse retry(@AuthenticationPrincipal CurrentUser user, @PathVariable Long id) {
+		return jobService.retry(user.getId(), id);
 	}
 
 	@DeleteMapping("/{id}")

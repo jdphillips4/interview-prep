@@ -40,7 +40,7 @@ class JobApiTests {
 
 		ana.get("/api/jobs/" + id)
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$", aMapWithSize(5)))
+			.andExpect(jsonPath("$", aMapWithSize(7)))
 			.andExpect(jsonPath("$.title").value("Backend Engineer"))
 			.andExpect(jsonPath("$.company").value("Acme"))
 			.andExpect(jsonPath("$.description").value("Java and SQL"))
@@ -90,7 +90,7 @@ class JobApiTests {
 
 	@Test
 	void limitsTheDescriptionLength() throws Exception {
-		ana.post("/api/jobs", job("Fits", "é".repeat(20_000))).andExpect(status().isCreated());
+		ana.post("/api/jobs", job("Fits", "é".repeat(20_000))).andExpect(status().isAccepted());
 		ana.post("/api/jobs", job("Too long", "a".repeat(20_001)))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.description").value("Use 20,000 characters or fewer."));
@@ -99,7 +99,7 @@ class JobApiTests {
 	@Test
 	void removesNullCharactersThatPostgresCannotStore() throws Exception {
 		ana.post("/api/jobs", job("Engineer", "Java\0 and SQL"))
-			.andExpect(status().isCreated())
+			.andExpect(status().isAccepted())
 			.andExpect(jsonPath("$.description").value("Java and SQL"));
 	}
 
@@ -133,7 +133,7 @@ class JobApiTests {
 
 	private static int createJob(ApiTestClient client, String title) throws Exception {
 		String body = client.post("/api/jobs", job(title, "Java and SQL"))
-			.andExpect(status().isCreated())
+			.andExpect(status().isAccepted())
 			.andReturn()
 			.getResponse()
 			.getContentAsString();
