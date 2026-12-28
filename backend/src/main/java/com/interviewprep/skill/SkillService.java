@@ -15,7 +15,7 @@ public class SkillService {
 
 	@Transactional(readOnly = true)
 	public List<SkillResponse> listSkills() {
-		return skills.findAllByOrderByCanonicalNameAsc().stream().map(SkillResponse::from).toList();
+		return skills.findByVerifiedTrueOrderByCanonicalNameAsc().stream().map(SkillResponse::from).toList();
 	}
 
 }

@@ -18,6 +18,9 @@ public class Skill {
 
 	private String category;
 
+	/** False for names the AI took from a private posting. Those are never listed publicly. */
+	private boolean verified;
+
 	/** Hibernate needs a no-argument constructor to build objects from rows. */
 	protected Skill() {
 	}

@@ -1,6 +1,8 @@
 package com.interviewprep.job;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -25,6 +27,9 @@ public class JobPosting {
 
 	private Instant createdAt;
 
+	@Enumerated(EnumType.STRING)
+	private JobStatus status;
+
 	protected JobPosting() {
 	}
 
@@ -34,6 +39,7 @@ public class JobPosting {
 		this.company = company;
 		this.description = description;
 		this.createdAt = createdAt;
+		this.status = JobStatus.PROCESSING;
 	}
 
 	public Long getId() {
@@ -54,6 +60,10 @@ public class JobPosting {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public JobStatus getStatus() {
+		return status;
 	}
 
 }

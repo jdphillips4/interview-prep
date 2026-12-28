@@ -38,7 +38,7 @@ class DeleteAccountTests {
 		ApiTestClient ana = ApiTestClient.signUp(mvc);
 		ApiTestClient ben = ApiTestClient.signUp(mvc);
 		for (ApiTestClient client : new ApiTestClient[] { ana, ben }) {
-			client.post("/api/jobs", JOB).andExpect(status().isCreated());
+			client.post("/api/jobs", JOB).andExpect(status().isAccepted());
 			client.put("/api/resume", Map.of("content", "Java")).andExpect(status().isOk());
 		}
 		Long anaId = users.findByEmail(ana.email()).orElseThrow().getId();

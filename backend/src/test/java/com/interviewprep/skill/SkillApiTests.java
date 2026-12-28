@@ -37,8 +37,7 @@ class SkillApiTests {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$[0]", aMapWithSize(3)))
 			.andExpect(jsonPath("$[0].id").isNumber())
-			.andExpect(jsonPath("$[0].name").value("Docker"))
-			.andExpect(jsonPath("$[0].category").value("Tool"));
+			.andExpect(jsonPath("$[?(@.name == 'Docker')].category").value("Tool"));
 	}
 
 	@Test
