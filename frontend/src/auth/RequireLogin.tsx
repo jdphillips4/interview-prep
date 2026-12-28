@@ -1,27 +1,20 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Navigate, Outlet } from 'react-router'
+import { useMutation } from '@tanstack/react-query'
+import { NavLink, Navigate, Outlet } from 'react-router'
 import { logout } from '../api/auth'
-import { currentUserKey, useCurrentUser } from './currentUser'
+import { useCurrentUser, useForgetUser } from './currentUser'
 
 /** Wraps the private pages: shows them to logged-in users and sends everyone else to login. */
 export function RequireLogin() {
-  const { data: user, isPending, isError } = useCurrentUser()
-  const queryClient = useQueryClient()
-  const logoutMutation = useMutation({
-    mutationFn: logout,
-    onSuccess: () => {
-      queryClient.setQueryData(currentUserKey, null)
-      // Drop everything else, so the next person to log in never sees this user's data.
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== currentUserKey[0] })
-    },
-  })
+  const { data: user, isError } = useCurrentUser()
+  const forgetUser = useForgetUser()
+  const logoutMutation = useMutation({ mutationFn: logout, onSuccess: forgetUser })
 
-  if (isPending) {
-    return <p role="status">Loading…</p>
-  }
-
-  if (isError) {
-    return <p role="alert">We couldn't reach the server. Refresh the page to try again.</p>
+  if (user === undefined) {
+    return isError ? (
+      <p role="alert">We couldn't reach the server. Refresh the page to try again.</p>
+    ) : (
+      <p role="status">Loading…</p>
+    )
   }
 
   if (user === null) {
@@ -30,12 +23,15 @@ export function RequireLogin() {
 
   return (
     <>
-      <div className="account">
-        <span>{user.email}</span>
+      <nav>
+        <NavLink to="/">Jobs</NavLink>
+        <NavLink to="/resume">Resume</NavLink>
+        <NavLink to="/skills">Skills</NavLink>
+        <NavLink to="/account">Account</NavLink>
         <button type="button" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>
           Log out
         </button>
-      </div>
+      </nav>
       {logoutMutation.isError && <p role="alert">We couldn't log you out. Please try again.</p>}
       <Outlet />
     </>

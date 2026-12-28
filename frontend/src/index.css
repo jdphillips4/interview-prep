@@ -34,12 +34,49 @@ button {
   padding: 0.4rem 0.6rem;
 }
 
-.account {
+form.wide {
+  max-width: none;
+}
+
+textarea {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  resize: vertical;
+}
+
+section > form + * {
+  margin-top: 1rem;
+}
+
+nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+}
+
+nav button {
+  margin-left: auto;
+}
+
+nav a.active {
+  font-weight: bold;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem 1rem;
+}
+
+.hint {
+  color: light-dark(#595959, #b3b3b3);
+}
+
+/* Keeps the line breaks from pasted text. */
+.pasted {
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 

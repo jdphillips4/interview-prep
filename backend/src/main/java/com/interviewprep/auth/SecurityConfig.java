@@ -1,6 +1,7 @@
 package com.interviewprep.auth;
 
 import com.interviewprep.common.ApiError;
+import com.interviewprep.common.ApiErrorWriter;
 import com.interviewprep.user.UserRepository;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
@@ -19,6 +20,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -29,7 +31,7 @@ class SecurityConfig {
 	/** The checks every request passes through before it reaches a controller. */
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contexts,
-			SecurityErrorWriter errors) throws Exception {
+			ApiErrorWriter errors, UserRepository users, LoginSessions loginSessions) throws Exception {
 		return http
 			.authorizeHttpRequests((requests) -> requests.dispatcherTypeMatchers(DispatcherType.ERROR)
 				.permitAll()
@@ -50,6 +52,7 @@ class SecurityConfig {
 						ApiError.of("forbidden", "That request was blocked. Refresh the page and try again."))))
 			// Otherwise Spring creates a session for every logged-out visitor.
 			.requestCache(AbstractHttpConfigurer::disable)
+			.addFilterBefore(new DeletedAccountFilter(users, loginSessions), AuthorizationFilter.class)
 			// We have our own JSON login, so turn off Spring's built-in ones.
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)

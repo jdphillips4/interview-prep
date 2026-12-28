@@ -65,12 +65,16 @@ export async function apiGet<T>(path: string): Promise<T> {
 }
 
 /** Returns the raw response, because some endpoints answer with no body. */
-export async function apiPost(path: string, body?: unknown): Promise<Response> {
+export async function apiSend(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<Response> {
   const headers: Record<string, string> = { 'X-XSRF-TOKEN': await getCsrfToken() }
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
-  const response = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) })
+  const response = await fetch(path, { method, headers, body: JSON.stringify(body) })
   if (!response.ok) {
     throw await toApiError(response)
   }

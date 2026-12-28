@@ -20,6 +20,11 @@ public class ApiException extends RuntimeException {
 		return new ApiException(HttpStatus.BAD_REQUEST, validationError(Map.of(field, message)));
 	}
 
+	/** Also used for other people's data, so nobody can tell that it exists. */
+	public static ApiException notFound() {
+		return new ApiException(HttpStatus.NOT_FOUND, ApiError.of("not_found", "We couldn't find that."));
+	}
+
 	static ApiError validationError(Map<String, String> fields) {
 		return new ApiError("validation_failed", "Please fix the highlighted fields.", fields);
 	}

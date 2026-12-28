@@ -1,7 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { AccountPage } from './account/AccountPage'
 import { LoginPage } from './auth/LoginPage'
 import { RequireLogin } from './auth/RequireLogin'
 import { SignupPage } from './auth/SignupPage'
+import { JobPage } from './jobs/JobPage'
+import { JobsPage } from './jobs/JobsPage'
+import { NewJobPage } from './jobs/NewJobPage'
+import { ResumePage } from './resume/ResumePage'
 import { SkillsPage } from './skills/SkillsPage'
 
 function App() {
@@ -12,7 +17,12 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route element={<RequireLogin />}>
-          <Route path="/" element={<SkillsPage />} />
+          <Route path="/" element={<JobsPage />} />
+          <Route path="/jobs/new" element={<NewJobPage />} />
+          <Route path="/jobs/:jobId" element={<JobPage />} />
+          <Route path="/resume" element={<ResumePage />} />
+          <Route path="/skills" element={<SkillsPage />} />
+          <Route path="/account" element={<AccountPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

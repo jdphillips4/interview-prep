@@ -80,8 +80,13 @@ public class AuthService {
 		}
 	}
 
+	/** The database also deletes the user's jobs and resume, through ON DELETE CASCADE. */
+	public void deleteAccount(Long userId) {
+		users.deleteById(userId);
+	}
+
 	private static String normalize(String email) {
-		return email.strip().toLowerCase(Locale.ROOT);
+		return email.toLowerCase(Locale.ROOT);
 	}
 
 }
