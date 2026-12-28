@@ -1,4 +1,4 @@
-import { ApiError, apiGet, apiPost } from './client'
+import { ApiError, apiGet, apiSend } from './client'
 
 /** Matches UserResponse in the backend. */
 export interface User {
@@ -24,15 +24,19 @@ export async function fetchCurrentUser(): Promise<User | null> {
 }
 
 export async function signup(credentials: Credentials): Promise<User> {
-  const response = await apiPost('/api/auth/signup', credentials)
+  const response = await apiSend('POST', '/api/auth/signup', credentials)
   return (await response.json()) as User
 }
 
 export async function login(credentials: Credentials): Promise<User> {
-  const response = await apiPost('/api/auth/login', credentials)
+  const response = await apiSend('POST', '/api/auth/login', credentials)
   return (await response.json()) as User
 }
 
 export async function logout(): Promise<void> {
-  await apiPost('/api/auth/logout')
+  await apiSend('POST', '/api/auth/logout')
+}
+
+export async function deleteAccount(): Promise<void> {
+  await apiSend('DELETE', '/api/me')
 }

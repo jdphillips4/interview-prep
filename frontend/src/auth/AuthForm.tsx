@@ -3,7 +3,8 @@ import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Navigate } from 'react-router'
 import type { Credentials, User } from '../api/auth'
-import { ApiError } from '../api/client'
+import { TextField } from '../components/TextField'
+import { errorMessage, fieldErrors } from '../components/errors'
 import { currentUserKey, useCurrentUser } from './currentUser'
 
 interface AuthFormProps {
@@ -25,6 +26,7 @@ export function AuthForm({ title, submitLabel, passwordAutoComplete, passwordHin
     // This makes useCurrentUser return the user, which triggers the redirect below.
     onSuccess: (loggedInUser) => queryClient.setQueryData(currentUserKey, loggedInUser),
   })
+  const fields = fieldErrors(mutation.error)
 
   if (user) {
     return <Navigate to="/" replace />
@@ -35,52 +37,30 @@ export function AuthForm({ title, submitLabel, passwordAutoComplete, passwordHin
     mutation.mutate({ email, password })
   }
 
-  const fields = mutation.error instanceof ApiError ? mutation.error.fields : {}
-  const message =
-    mutation.error instanceof ApiError
-      ? mutation.error.message
-      : "We couldn't reach the server. Please try again."
-
   return (
     // noValidate: the server checks the input, so every message looks the same.
     <form onSubmit={handleSubmit} noValidate>
       <h2>{title}</h2>
-      {mutation.isError && <p role="alert">{message}</p>}
-
-      <label htmlFor="email">Email</label>
-      <input
+      {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
+      <TextField
         id="email"
+        label="Email"
         type="email"
         autoComplete="email"
         value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        aria-invalid={fields.email !== undefined}
-        aria-describedby={fields.email ? 'email-error' : undefined}
+        onChange={setEmail}
+        error={fields.email}
       />
-      {fields.email && (
-        <p id="email-error" className="field-error">
-          {fields.email}
-        </p>
-      )}
-
-      <label htmlFor="password">Password</label>
-      <input
+      <TextField
         id="password"
+        label="Password"
         type="password"
         autoComplete={passwordAutoComplete}
         value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        aria-invalid={fields.password !== undefined}
-        aria-describedby={fields.password ? 'password-error' : passwordHint ? 'password-hint' : undefined}
+        onChange={setPassword}
+        error={fields.password}
+        hint={passwordHint}
       />
-      {fields.password ? (
-        <p id="password-error" className="field-error">
-          {fields.password}
-        </p>
-      ) : (
-        passwordHint && <p id="password-hint">{passwordHint}</p>
-      )}
-
       <button type="submit" disabled={mutation.isPending}>
         {submitLabel}
       </button>
