@@ -2,10 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { deleteJob, fetchJob } from '../api/jobs'
+import type { Job } from '../api/jobs'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { errorMessage } from '../components/errors'
 import { JobSkills } from './JobSkills'
 import { jobKey, jobsKey, pollInterval } from './jobKeys'
+
+/** Is anything still happening in the background for this job? */
+function isWorking(job: Job): boolean {
+  return job.status === 'PROCESSING' || job.skills.some((skill) => skill.cardStatus === 'GENERATING')
+}
 
 export function JobPage() {
   const { jobId = '' } = useParams()
@@ -15,7 +21,7 @@ export function JobPage() {
     queryKey: jobKey(jobId),
     queryFn: () => fetchJob(jobId),
     // Check again every 2 seconds until the background work is finished, then stop.
-    refetchInterval: (query) => (query.state.data?.status === 'PROCESSING' ? pollInterval : false),
+    refetchInterval: (query) => (query.state.data && isWorking(query.state.data) ? pollInterval : false),
   })
   const deletion = useMutation({
     mutationFn: deleteJob,

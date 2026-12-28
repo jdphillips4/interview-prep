@@ -12,14 +12,19 @@ export interface JobSummary {
   status: JobStatus
 }
 
+export type Importance = 'REQUIRED' | 'NICE_TO_HAVE'
+
 /** Matches JobSkillResponse in the backend. */
 export interface JobSkill {
   id: number
   name: string
   category: string
-  importance: 'REQUIRED' | 'NICE_TO_HAVE'
-  /** The words in the posting that mention the skill. */
-  evidence: string
+  importance: Importance
+  /** The words in the posting that mention the skill, or null if the user added it. */
+  evidence: string | null
+  /** How many cards the user has for this skill. */
+  cardCount: number
+  cardStatus: 'NONE' | 'GENERATING' | 'READY' | 'FAILED'
 }
 
 /** Matches JobResponse in the backend. */
@@ -47,7 +52,18 @@ export async function createJob(job: NewJob): Promise<Job> {
   return (await response.json()) as Job
 }
 
-/** Tries again to find the skills of a job that failed. */
+export interface ConfirmedSkill {
+  name: string
+  importance: Importance
+}
+
+/** Replaces the job's skills with the user's list and starts making cards. */
+export async function confirmSkills(id: number, skills: ConfirmedSkill[]): Promise<Job> {
+  const response = await apiSend('PUT', `/api/jobs/${id}/skills`, { skills })
+  return (await response.json()) as Job
+}
+
+/** Tries again to find a job's skills or to make its cards, whichever failed. */
 export async function retryJob(id: number): Promise<Job> {
   const response = await apiSend('POST', `/api/jobs/${id}/retry`)
   return (await response.json()) as Job

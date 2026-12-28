@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -39,6 +40,12 @@ public class JobController {
 	@GetMapping("/{id}")
 	public JobResponse get(@AuthenticationPrincipal CurrentUser user, @PathVariable Long id) {
 		return jobService.get(user.getId(), id);
+	}
+
+	@PutMapping("/{id}/skills")
+	public JobResponse confirmSkills(@AuthenticationPrincipal CurrentUser user, @PathVariable Long id,
+			@Valid @RequestBody ConfirmSkillsRequest body) {
+		return jobService.confirmSkills(user.getId(), id, body);
 	}
 
 	@PostMapping("/{id}/retry")

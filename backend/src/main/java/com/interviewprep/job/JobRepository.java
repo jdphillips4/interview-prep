@@ -33,6 +33,14 @@ public interface JobRepository extends Repository<JobPosting, Long> {
 			""")
 	int changeStatus(Long id, Long userId, JobStatus from, JobStatus to);
 
+	/** Marks the job ready to study, unless the AI is still working on it. */
+	@Modifying(clearAutomatically = true)
+	@Query("""
+			update JobPosting j set j.status = com.interviewprep.job.JobStatus.READY
+			where j.id = :id and j.userId = :userId and j.status <> com.interviewprep.job.JobStatus.PROCESSING
+			""")
+	int markReady(Long id, Long userId);
+
 	long countByUserId(Long userId);
 
 	/** Returns how many rows were deleted. */

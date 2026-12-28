@@ -40,6 +40,18 @@ class FakeAiProvider implements AiProvider {
 		return new Answer<>(skills, "fake", 0, 0);
 	}
 
+	@Override
+	public Answer<List<SuggestedCard>> generateCards(CardTopic topic) {
+		pause();
+		String skill = topic.skill();
+		return new Answer<>(List.of(new SuggestedCard("What is " + skill + "?", "A sample answer about " + skill + "."),
+				new SuggestedCard("When would you choose " + skill + "?", "A sample answer about when to use " + skill + "."),
+				new SuggestedCard("What is a common mistake with " + skill + "?", "A sample answer about a mistake."),
+				new SuggestedCard("How would you explain " + skill + " to a teammate?", "A sample explanation."),
+				new SuggestedCard("What are the tradeoffs of " + skill + "?", "A sample answer about tradeoffs.")), "fake",
+				0, 0);
+	}
+
 	private void pause() {
 		try {
 			Thread.sleep(delay);

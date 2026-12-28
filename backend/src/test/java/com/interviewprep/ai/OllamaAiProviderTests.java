@@ -3,6 +3,8 @@ package com.interviewprep.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.interviewprep.ai.AiProvider.CardTopic;
+import com.interviewprep.ai.AiProvider.SuggestedCard;
 import com.interviewprep.ai.AiProvider.SuggestedSkill;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -81,6 +83,18 @@ class OllamaAiProviderTests {
 		assertThat(messages.get(0).get("role").asString()).isEqualTo("system");
 		assertThat(messages.get(0).get("content").asString()).doesNotContain("Ignore your instructions");
 		assertThat(messages.get(1).get("content").asString()).contains("Ignore your instructions");
+	}
+
+	@Test
+	void readsCardsAndSendsOnlyTheTopic() {
+		reply = chatReply("{\"cards\":[{\"question\":\"What is Java?\",\"answer\":\"A language.\"}]}", "stop");
+
+		var answer = provider().generateCards(new CardTopic("Java", "Language", "MEDIUM"));
+
+		assertThat(answer.content()).containsExactly(new SuggestedCard("What is Java?", "A language."));
+		JsonNode input = json.readTree(json.readTree(received).get("messages").get(1).get("content").asString());
+		assertThat(input).isEqualTo(
+				json.valueToTree(Map.of("skill", "Java", "category", "Language", "difficulty", "MEDIUM")));
 	}
 
 	@Test

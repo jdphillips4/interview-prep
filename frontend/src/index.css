@@ -79,6 +79,45 @@ blockquote {
   overflow-wrap: anywhere;
 }
 
+.skill-editor {
+  padding: 0;
+  list-style: none;
+}
+
+.skill-editor li,
+.ratings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block: 0.75rem;
+}
+
+.skill-editor blockquote {
+  flex-basis: 100%;
+}
+
+select {
+  font: inherit;
+  padding: 0.35rem;
+}
+
+.review-card {
+  border: 1px solid light-dark(#b3b3b3, #6b6b6b);
+  border-radius: 0.5rem;
+  margin-block: 1rem;
+  padding: 1.25rem;
+}
+
+.review-card h3 {
+  margin-top: 0;
+}
+
+/* These get focus from code, only so screen readers read them out. */
+.review-card [tabindex='-1']:focus {
+  outline: none;
+}
+
 /* Keeps the line breaks from pasted text. */
 .pasted {
   white-space: pre-wrap;

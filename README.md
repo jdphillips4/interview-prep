@@ -2,7 +2,7 @@
 
 Paste a job description and your resume, and get flashcards for the skills you're missing.
 
-**Status:** early development. So far, you can create an account, save job descriptions and a resume, and see the skills an AI finds in each job. The full plan is in [SPEC.md](SPEC.md).
+**Status:** early development. So far, you can create an account, save job descriptions and a resume, correct the skills an AI finds in each job, and review the flashcards it makes for them. The full plan is in [SPEC.md](SPEC.md).
 
 ## Stack
 

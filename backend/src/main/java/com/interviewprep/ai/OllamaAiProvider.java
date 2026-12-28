@@ -50,6 +50,17 @@ class OllamaAiProvider implements AiProvider {
 		return new Answer<>(skills, model, response.promptEvalCount(), response.evalCount());
 	}
 
+	@Override
+	public Answer<List<SuggestedCard>> generateCards(CardTopic topic) {
+		ChatResponse response = chat(CardPrompt.INSTRUCTIONS, json.writeValueAsString(CardPrompt.input(topic)),
+				CardPrompt.ANSWER_SCHEMA);
+		List<SuggestedCard> cards = parse(response.message().content(), CardPrompt.CardAnswer.class).cards();
+		if (cards == null) {
+			throw AiException.badOutput();
+		}
+		return new Answer<>(cards, model, response.promptEvalCount(), response.evalCount());
+	}
+
 	private ChatResponse chat(String instructions, String input, Map<String, Object> answerSchema) {
 		Map<String, Object> request = Map.of("model", model, "stream", false,
 				// Ollama only lets the model write JSON that fits this schema.
