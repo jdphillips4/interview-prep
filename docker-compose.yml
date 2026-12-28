@@ -1,0 +1,24 @@
+# Local development database only. Production uses managed Postgres.
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: ${DB_NAME:-interview_prep}
+      POSTGRES_USER: ${DB_USER:-interview_prep}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local_dev_only}
+    ports:
+      # 127.0.0.1 keeps the database reachable from this computer only.
+      # Port 5433 avoids clashing with a Postgres installed directly on the machine.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      # Postgres 18 images store data in a versioned folder under this path.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      # $$ passes a literal $ so the container's own variables are used.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

@@ -1,0 +1,22 @@
+# Secrets: commit .env.example, never .env
+.env
+.env.*
+!.env.example
+
+# Backend build output (Maven)
+target/
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Editors and macOS
+.idea/
+*.iml
+.vscode/
+.DS_Store
