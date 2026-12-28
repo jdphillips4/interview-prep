@@ -156,7 +156,7 @@ Browser: asks for the job every 2 seconds while any skill is still "Making cards
 - **Checking the cards:** `CardGenerator` drops cards that are empty, too long, or repeat a question. With fewer than 3 good ones, the task fails and tries again. These checks can't tell whether an answer is true.
 - **One task for many users:** the idempotency key for shared cards has no user in it, such as `generate_cards:skill:12`. Two people who confirm Java at the same time share one task and one AI call.
 - **Race condition:** a bug that depends on timing. Suppose the worker is saving the Java cards just as you confirm Java. You could look before its cards are saved, while it looks before your job is saved, and you'd get no cards.
-- **How we close that gap:** `DeckService.addSkills` adds the task before it looks for cards. That locks the task's row, and the worker needs the same row to finish. So one waits for the other, and the second always sees what the first did. A test fails if the two steps are swapped.
+- **How we close that gap:** `DeckService.addSkills` adds the task before it looks for cards. That locks the task's row, and the worker needs the same row to finish. So one waits for the other, and the second always sees what the first did. A test checks that the worker really waits, and it fails if the locking is removed.
 - **Deadlock:** two transactions that each wait for a row the other has locked. We always lock skills in id order, so that can't happen here.
 - **`PUT` replaces:** the browser sends the full skill list, not the changes. Sending it twice gives the same result.
 
