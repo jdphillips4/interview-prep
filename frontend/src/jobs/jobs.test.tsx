@@ -1,9 +1,13 @@
-import { fireEvent, screen } from '@testing-library/react'
-import { beforeEach, expect, test } from 'vitest'
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ana, errorResponse, job, notFound, openApp, server } from '../test/fakeServer'
 
 beforeEach(() => {
   server.routes['GET /api/me'] = () => Response.json(ana)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 const fill = (label: string, value: string) =>
@@ -94,4 +98,63 @@ test("says so when a job doesn't exist", async () => {
   openApp('/jobs/99')
 
   expect(await screen.findByText(/couldn't find that job/)).toBeInTheDocument()
+})
+
+test('shows progress, then the skills when they are ready', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  let requests = 0
+  server.routes['GET /api/jobs/7'] = () => {
+    requests++
+    return Response.json(
+      requests < 3
+        ? { ...job, status: 'PROCESSING' }
+        : {
+            ...job,
+            skills: [
+              { id: 1, name: 'Java', category: 'Language', importance: 'REQUIRED', evidence: 'Must know Java' },
+              { id: 2, name: 'Docker', category: 'Tool', importance: 'NICE_TO_HAVE', evidence: 'Docker a plus' },
+            ],
+          },
+    )
+  }
+  openApp('/jobs/7')
+  expect(await screen.findByText(/Finding the skills/)).toBeInTheDocument()
+
+  await act(() => vi.advanceTimersByTimeAsync(4100))
+
+  const required = within(screen.getByRole('list', { name: 'Required' }))
+  expect(required.getByText('Java')).toBeInTheDocument()
+  expect(required.getByText(/Must know Java/)).toBeInTheDocument()
+  expect(within(screen.getByRole('list', { name: 'Nice to have' })).getByText('Docker')).toBeInTheDocument()
+
+  // Finished, so it stops asking.
+  await act(() => vi.advanceTimersByTimeAsync(10_000))
+  expect(requests).toBe(3)
+})
+
+test('says so when no skills were found', async () => {
+  server.routes['GET /api/jobs/7'] = () => Response.json(job)
+
+  openApp('/jobs/7')
+
+  expect(await screen.findByText(/didn't find any technical skills/)).toBeInTheDocument()
+})
+
+test('retries a failed job', async () => {
+  server.routes['GET /api/jobs/7'] = () => Response.json({ ...job, status: 'FAILED' })
+  server.routes['POST /api/jobs/7/retry'] = () => Response.json({ ...job, status: 'PROCESSING' })
+  openApp('/jobs/7')
+  expect(await screen.findByText(/couldn't find the skills/)).toBeInTheDocument()
+
+  click('Try again')
+
+  expect(await screen.findByText(/Finding the skills/)).toBeInTheDocument()
+})
+
+test('shows the status of each job in the list', async () => {
+  server.routes['GET /api/jobs'] = () => Response.json([{ ...job, status: 'FAILED' }])
+
+  openApp()
+
+  expect(await screen.findByText(/Needs a retry/)).toBeInTheDocument()
 })

@@ -4,15 +4,18 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import App from '../App'
+import type { Job } from '../api/jobs'
 import { createQueryClient } from '../queryClient'
 
 export const ana = { id: 1, email: 'ana@example.com' }
-export const job = {
+export const job: Job = {
   id: 7,
   title: 'Backend Engineer',
   company: 'Acme',
   description: 'Java and SQL',
   createdAt: '2026-01-15T12:00:00Z',
+  status: 'NEEDS_REVIEW',
+  skills: [],
 }
 
 export function errorResponse(status: number, code: string, message: string, fields = {}) {

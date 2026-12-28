@@ -1,10 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { fetchJobs } from '../api/jobs'
-import { jobsKey } from './jobKeys'
+import type { JobStatus } from '../api/jobs'
+import { jobsKey, pollInterval } from './jobKeys'
+
+const statusLabels: Record<JobStatus, string> = {
+  PROCESSING: 'Finding skills…',
+  NEEDS_REVIEW: 'Skills found',
+  READY: 'Ready',
+  FAILED: 'Needs a retry',
+}
 
 export function JobsPage() {
-  const { data: jobs, isError } = useQuery({ queryKey: jobsKey, queryFn: fetchJobs })
+  const { data: jobs, isError } = useQuery({
+    queryKey: jobsKey,
+    queryFn: fetchJobs,
+    refetchInterval: (query) =>
+      query.state.data?.some((job) => job.status === 'PROCESSING') ? pollInterval : false,
+  })
 
   return (
     <section>
@@ -25,6 +38,7 @@ export function JobsPage() {
           {jobs.map((job) => (
             <li key={job.id}>
               <Link to={`/jobs/${job.id}`}>{job.title}</Link>, {job.company}
+              <span className="hint"> · {statusLabels[job.status]}</span>
             </li>
           ))}
         </ul>

@@ -74,6 +74,11 @@ nav a.active {
   color: light-dark(#595959, #b3b3b3);
 }
 
+blockquote {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Keeps the line breaks from pasted text. */
 .pasted {
   white-space: pre-wrap;
