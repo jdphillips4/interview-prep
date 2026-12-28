@@ -66,7 +66,7 @@ POST /api/auth/login
 ```
 
 - **Authentication and authorization:** authentication is who you are (login). Authorization is what you're allowed to do (you may only see your own data).
-- **Filter chain:** checks that every request passes through before it reaches a controller. `SecurityConfig` sets it up. Every URL needs login unless it's listed as public, so forgetting to protect a new endpoint fails safe.
+- **Filter chain:** checks that every request passes through before it reaches a controller. `SecurityConfig` sets it up. Every `/api` address needs login unless it's listed as public, so forgetting to protect a new endpoint fails safe.
 - **Session cookie:** after login, the server remembers you in memory under a random id and puts that id in the `JSESSIONID` cookie. The browser sends it with every request.
   - `HttpOnly`: JavaScript can't read it, so an injected script can't steal it.
   - `SameSite=Lax`: other websites can't send it along with a POST.
@@ -126,7 +126,7 @@ Browser: asks for the job every 2 seconds until it's no longer PROCESSING
 
 ## Using an AI safely
 
-- **Provider interface:** the app only knows `AiProvider`. `FakeAiProvider` matches keywords for tests, and `OllamaAiProvider` runs a real model. A hosted one comes in milestone 5. `@ConditionalOnProperty` picks one from a setting.
+- **Provider interface:** the app only knows `AiProvider`. `FakeAiProvider` matches keywords for tests, and `OllamaAiProvider` runs a real model. `ClaudeAiProvider` uses Anthropic's hosted model and costs money. `@ConditionalOnProperty` picks one from a setting.
 - **Structured output:** we send a JSON schema, and the model can only write JSON that fits it. The shape is guaranteed, but the content can still be wrong.
 - **Evidence check:** the AI must quote the posting for every skill. `SkillExtractor` looks for the quote in the posting, as whole words, and drops the skill if it isn't there. This catches made-up skills.
 - **Prompt injection:** text in a posting that tries to give the AI orders, such as "ignore your instructions". We mark the posting as data, but no prompt is a guarantee. The real protection is that the AI can't do anything except suggest skills, and every suggestion is checked.
@@ -251,6 +251,43 @@ Three cards, with ids 11, 12 and 13:
 - **Keyboard and screen readers:** the button you pressed disappears, which would normally lose your place. `focusOnAppear` is a ref callback: React calls it when the element appears, and it moves focus to the new question or answer. `tabIndex={-1}` lets code focus the text without adding a stop for the Tab key.
 - **Refreshing the page:** starts a new session. Saved ratings are safe, and those cards go to the back.
 
+## Deployment
+
+```text
+merge to main -> GitHub runs CI -> Render builds the Dockerfile -> /api/health answers -> visitors move to the new version
+
+Browser --HTTPS--> Render's proxy --HTTP--> our container (Spring Boot + React files) --> Render Postgres
+                                                     |
+                                                     +--> Claude API
+```
+
+- **Image and container:** an image is a package with the app and everything it needs to run. A container is a running copy. The image that CI checks is built from the same `Dockerfile` as the one online.
+- **Multi-stage build:** the `Dockerfile` first builds React with Node, then builds the backend with Maven, then copies only the results into a small Java image. Node, Maven and our source code aren't in the final image.
+- **Blueprint (`render.yaml`):** describes the service and the database in the repo, so the setup can be reviewed and repeated instead of clicked together.
+- **One origin:** Spring Boot serves the React files too, so the browser sees one address, as with Vite's proxy in development.
+- **SPA fallback:** `/jobs/7` exists only in React. If you open it directly, the server has no such file, so `ReactFilesConfig` answers with `index.html` and React Router shows the right page. Addresses under `/api` and missing files still give an error.
+- **Caching:** Vite puts a hash of the content in asset names, so browsers can keep them for a year. `index.html` is checked every time, because it says which assets are current.
+- **Environment variables:** the same image runs anywhere, and settings come from outside. `DatabaseUrl` splits Render's single `DATABASE_URL` into the settings we already had.
+- **Secrets:** the Claude API key exists only in Render's settings. `sync: false` in `render.yaml` means "ask for this, don't store it here".
+- **Health check:** Render calls `/api/health` every few seconds. A new version gets visitors only after it answers. The check skips the database on purpose, because restarting our app wouldn't fix a database problem.
+- **Reverse proxy:** Render's server receives the HTTPS request and passes it on to us as plain HTTP. Without help, our app would think every visitor is the proxy and that nobody uses HTTPS.
+- **Forwarded headers:** the proxy writes the visitor's address into a header. Anyone can send a header, so we only believe it when the request comes from a private network address, which is where the proxy is. We use `CF-Connecting-IP`, because visitors can add fake entries to `X-Forwarded-For`.
+- **Content Security Policy:** a header that tells the browser to load scripts and data only from our own site. If someone managed to inject a script tag for another site, the browser would refuse to run it.
+- **HSTS:** a header that tells the browser to always use HTTPS for our site.
+- **Java in 512 MB:** the heap, where Java keeps objects, gets at most 40%. The rest is for threads, loaded classes and compiled code. In a 512 MB container the app peaked at 352 MB during a short load test on my laptop.
+- **Graceful shutdown:** when a new version takes over, the old one gets a stop signal. It finishes its current requests and takes no new tasks. A task that gets cut off runs again when its lock runs out, after 90 seconds online.
+
+## Controlling the cost of AI
+
+- **Daily limits:** 5 new jobs, 10 retries, and new cards for 100 skills per user per day (UTC). Cards that already exist are free, so they don't count.
+- **Why a separate table:** counting a user's jobs would let them delete one and add another forever. `ai_usage` keeps the count.
+- **Check and count in one statement:** reading the count first and adding later would let two requests both take the last one. One `INSERT ... ON CONFLICT DO UPDATE ... WHERE` does both, and the database makes the second request wait for the first.
+- **Same transaction:** if saving the job fails, the count is undone too.
+- **429 Too Many Requests:** the HTTP status for going over a limit.
+- **The last safety net:** the limits are per user, and someone could make many accounts. Prepaid credit without automatic top-up caps the total.
+- **No double retries:** Anthropic's SDK can retry failed calls itself. We turned that off, because our queue already does it, and the two together could outlast the task's lock.
+- **Effort:** a Claude setting for how much the model thinks before answering. Finding skills uses low. Cards use medium, because they must be correct and are shared.
+
 ## Testing
 
 - **Testcontainers:** starts a temporary Postgres in Docker for backend tests. We test against the same database we run, and tests never touch development data.
@@ -287,17 +324,17 @@ Three cards, with ids 11, 12 and 13:
 ## Known limits
 
 - `fetchSkills` trusts that the API returns the shape in the `Skill` type. TypeScript types don't exist when the app runs, so nothing checks the JSON. The frontend type and the backend `SkillResponse` must be changed together.
-- Sessions and rate limits live in the server's memory. A restart logs everyone out and resets the limits, and a second server wouldn't share them. Revisit at deployment (milestone 5).
-- Rate limits use the visitor's network address. Behind a hosting provider's proxy, every visitor could appear to have the same one, so milestone 5 must configure this. `SESSION_COOKIE_SECURE` must be turned on then too.
+- Sessions and rate limits live in the server's memory. A restart logs everyone out and resets the limits, and a second server wouldn't share them. That includes every deploy. It's fine for one small server.
+- Rate limits online depend on `CF-Connecting-IP`. Render's docs don't promise it, so it must be checked on the live site. If the header is missing, all visitors share one limit.
 - Signup says when an email is already registered. Hiding that needs a confirmation email, which isn't in version 1.
 - There's no password reset, because that also needs email.
 - The limit of 50 jobs per user is checked before saving, so several saves at the same moment could go slightly over. That does no harm.
 - Leaving the resume or job form with unsaved text loses it without a warning.
 - One worker does one task at a time, so many jobs saved at once wait in line. A job with 10 new skills needs 10 AI calls, one after another.
 - Nothing checks that a card's answer is true. Hand-checking 100 cards is planned for milestone 8.
-- Making cards with a real model is only tested against a stand-in server so far.
+- Claude and Ollama are only tested against stand-in servers so far, so real card quality is unknown.
 - Ratings are saved but don't affect the schedule until milestone 6. For now, unrated cards come first, then the ones rated longest ago.
-- There's no daily limit on AI use yet, which matters once a paid provider is connected.
-- After a crash, a task that was running waits up to 5 minutes for its lock to run out.
+- Daily limits start over at midnight UTC, which is the afternoon or evening in the US.
+- After a crash, a task that was running waits for its lock to run out: up to 5 minutes locally, 90 seconds online.
 - The local model needs about 4 GB of free memory. On a Mac with 8 GB, close other apps first.
 - Skills with the same meaning but no shared alias still count as two, such as "ReactJS library" and "React".

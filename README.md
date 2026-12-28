@@ -10,7 +10,8 @@ Paste a job description and your resume, and get flashcards for the skills you'r
 - **Backend:** Java 25, Spring Boot, Spring Security, Spring Data JPA, Flyway
 - **Database:** PostgreSQL 18
 - **Tests:** JUnit, Testcontainers, Vitest, React Testing Library
-- **CI:** GitHub Actions
+- **AI:** Claude in production, Ollama or a fake one for development
+- **Delivery:** Docker, GitHub Actions, Render
 
 ## Run it locally
 
@@ -42,6 +43,18 @@ You need Java 25, Node 24 and Docker.
 The defaults work without any setup, with a fake AI that only matches keywords. To use a real model, install [Ollama](https://ollama.com), run `ollama pull qwen3:4b-instruct`, and set `AI_PROVIDER=ollama`. It needs about 4 GB of free memory.
 
  To change the database settings, copy `.env.example` to `.env` and edit it.
+
+## Run it as one container
+
+This is how it runs in production, with Spring Boot serving the built React files:
+
+```sh
+docker compose up -d --wait
+docker build -t interview-prep .
+docker run --rm -p 8080:8080 -e DB_HOST=host.docker.internal interview-prep
+```
+
+Then open http://localhost:8080. [render.yaml](render.yaml) describes the hosted version.
 
 ## Run the tests
 
