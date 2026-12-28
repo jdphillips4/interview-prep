@@ -5,8 +5,12 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -29,8 +33,8 @@ public class TaskQueue {
 	}
 
 	/**
-	 * Adds a task, or restarts it if it failed. If it's already waiting, running or done, nothing
-	 * happens. Must run in the caller's transaction, so the task and the data it's about are saved
+	 * Adds a task, or restarts it if it failed. If it's already waiting, running or done, it isn't
+	 * changed, but its row stays locked until the caller's transaction ends. Must run in the caller's transaction, so the task and the data it's about are saved
 	 * together or not at all.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -47,6 +51,18 @@ public class TaskQueue {
 			.param("key", idempotencyKey)
 			.param("now", now())
 			.update();
+	}
+
+	/** The status of each task that exists, by idempotency key. */
+	public Map<String, String> statuses(Collection<String> idempotencyKeys) {
+		if (idempotencyKeys.isEmpty()) {
+			return Map.of();
+		}
+		Map<String, String> statuses = new HashMap<>();
+		jdbc.sql("SELECT idempotency_key, status FROM tasks WHERE idempotency_key IN (:keys)")
+			.param("keys", idempotencyKeys)
+			.query((RowCallbackHandler) (row) -> statuses.put(row.getString(1), row.getString(2)));
+		return statuses;
 	}
 
 	/**
