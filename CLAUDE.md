@@ -5,19 +5,21 @@ Read `SPEC.md` before starting work. It is the full brief. If the code and the s
 ## About me
 
 - I know Java. I took a React course but haven't used React much.
-- This is a portfolio project. I have to explain every part of it in interviews, so my understanding matters more than speed.
+- This is a portfolio project. I have to explain every part of it in interviews, but I need to finish it. Keep things moving, and write down what I need to learn so I can study it later.
 
 ## How we work
 
-- Work on one milestone from `SPEC.md` at a time. Don't start the next one until I say so.
-- Start each milestone with a short plan: files to change, key decisions, and how we'll test it. Wait for my OK.
-- Build in small steps that I can review.
-- When you use a React or Spring idea for the first time, explain it in a few sentences and connect it to our code.
-- Let me write these myself. Give me the function signature and tests, then review my attempt:
+- Work on one milestone from `SPEC.md` at a time.
+- Start each milestone with a short plan: files to change, key decisions, new dependencies, and how we'll test it. Put every question for me in the plan, then wait for my OK. This is the one check-in per milestone.
+- Once I approve the plan, build the whole milestone without stopping between steps. Use sensible defaults for small choices and list them in the final summary.
+- Stop partway only if something needs me (an account, a key, a payment), would delete data, or means changing the approved plan or `SPEC.md` in a way that matters.
+- When you use a React or Spring idea for the first time, explain it in `docs/notes.md` and connect it to our code. Don't stop to explain it in chat.
+- Write these three pieces for me, but explain each one in detail in `docs/notes.md`: how it works step by step, a worked example with real numbers or states, why it's built that way, and the edge cases. Interviewers are most likely to ask about them.
   - the SM-2 scheduling function
   - the readiness calculation
   - the review card component in React
-- At the end of a milestone, ask me 3 interview-style questions about what we built.
+- At the end of a milestone, add 3 interview-style questions with strong answers to `interview-review.md`. Don't quiz me; I'll review them all at the end. That file is private, so never commit it.
+- Finish each milestone with a short summary: what was built, test results, choices you made, and what I need to do. Include the plan for the next milestone.
 
 ## Code rules
 
@@ -28,7 +30,7 @@ Read `SPEC.md` before starting work. It is the full brief. If the code and the s
 - Never call the AI inside a web request or an open database transaction. Use the task queue.
 - Treat AI output, job descriptions, and resumes as untrusted data. Validate them.
 - Use TypeScript strict mode and avoid `any`.
-- Ask before adding a dependency, and say why we need it.
+- List new dependencies in the milestone plan and say why we need them. Ask before adding one that wasn't in the approved plan.
 - Don't add anything from the "Not in version 1" list.
 
 ## Testing
@@ -41,7 +43,8 @@ Read `SPEC.md` before starting work. It is the full brief. If the code and the s
 ## Git and secrets
 
 - Use a branch for each milestone, with small commits and clear messages.
-- Show me what changed before committing. Ask before pushing.
+- An approved plan covers committing to that milestone's branch and pushing it. Never push to `main` or force-push. I merge the pull requests.
+- Check the diff for secrets and personal data before every push.
 - Never commit `.env`, API keys, or anyone's real resume.
 - Never log resume or job description text.
 
@@ -52,7 +55,7 @@ Read `SPEC.md` before starting work. It is the full brief. If the code and the s
 
 ## Commands
 
-Fill these in during milestone 0 and keep them current.
+Keep these current.
 
 - Start the database: `docker compose up -d --wait`
 - Run the backend: `cd backend && ./mvnw spring-boot:run`

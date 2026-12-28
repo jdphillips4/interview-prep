@@ -13,3 +13,37 @@ main {
   margin: 0 auto;
   padding: 2rem 1rem;
 }
+
+form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 22rem;
+}
+
+form p {
+  margin: 0;
+}
+
+form button {
+  margin-top: 0.5rem;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+[role='alert'],
+.field-error {
+  color: light-dark(#b00020, #ff8a94);
+}

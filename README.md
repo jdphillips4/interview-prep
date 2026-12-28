@@ -2,12 +2,12 @@
 
 Paste a job description and your resume, and get flashcards for the skills you're missing.
 
-**Status:** early development. So far, the app shows a list of skills from the database. The full plan is in [SPEC.md](SPEC.md).
+**Status:** early development. So far, you can create an account, log in, and see a list of skills from the database. The full plan is in [SPEC.md](SPEC.md).
 
 ## Stack
 
-- **Frontend:** React, TypeScript, Vite, TanStack Query
-- **Backend:** Java 25, Spring Boot, Spring Data JPA, Flyway
+- **Frontend:** React, TypeScript, Vite, React Router, TanStack Query
+- **Backend:** Java 25, Spring Boot, Spring Security, Spring Data JPA, Flyway
 - **Database:** PostgreSQL 18
 - **Tests:** JUnit, Testcontainers, Vitest, React Testing Library
 - **CI:** GitHub Actions
