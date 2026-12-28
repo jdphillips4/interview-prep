@@ -4,6 +4,8 @@ import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
@@ -14,6 +16,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 class WorkerSchedule {
 
 	private final TaskWorker worker;
+
+	private volatile boolean stopping;
 
 	WorkerSchedule(TaskWorker worker, @Value("${app.worker.lock-duration}") Duration lockDuration,
 			@Value("${app.ai.timeout}") Duration aiTimeout) {
@@ -27,9 +31,15 @@ class WorkerSchedule {
 	/** Does everything that's ready, then checks again a second later. */
 	@Scheduled(fixedDelayString = "${app.worker.poll-interval}")
 	void drainQueue() {
-		while (!Thread.currentThread().isInterrupted() && worker.runNext()) {
+		while (!stopping && worker.runNext()) {
 			// Keep going until the queue is empty.
 		}
+	}
+
+	/** Don't start another task while the app is shutting down. */
+	@EventListener(ContextClosedEvent.class)
+	void stop() {
+		stopping = true;
 	}
 
 }

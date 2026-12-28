@@ -121,6 +121,12 @@ class OllamaAiProviderTests {
 		assertFails("ai_unavailable", true);
 	}
 
+	@Test
+	void reservesOnlyTheMemoryAPostingNeeds() {
+		assertThat(OllamaAiProvider.contextTokens("", "a".repeat(1500))).isEqualTo(3072);
+		assertThat(OllamaAiProvider.contextTokens("", "a".repeat(20_000))).isEqualTo(9216);
+	}
+
 	private void assertFails(String code, boolean retryable) {
 		assertThatThrownBy(() -> provider().extractSkills("Engineer", "Java"))
 			.isInstanceOfSatisfying(AiException.class, (ex) -> {

@@ -21,9 +21,6 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnProperty(name = "app.ai.provider", havingValue = "ollama")
 class OllamaAiProvider implements AiProvider {
 
-	/** Room for the longest posting we accept, plus the answer. */
-	private static final int CONTEXT_TOKENS = 8192;
-
 	private static final int MAX_ANSWER_TOKENS = 2500;
 
 	private final RestClient http;
@@ -57,7 +54,7 @@ class OllamaAiProvider implements AiProvider {
 		Map<String, Object> request = Map.of("model", model, "stream", false,
 				// Ollama only lets the model write JSON that fits this schema.
 				"format", answerSchema, "options",
-				Map.of("temperature", 0.1, "num_ctx", CONTEXT_TOKENS, "num_predict", MAX_ANSWER_TOKENS), "messages",
+				Map.of("temperature", 0.1, "num_ctx", contextTokens(instructions, input), "num_predict", MAX_ANSWER_TOKENS), "messages",
 				List.of(Map.of("role", "system", "content", instructions), Map.of("role", "user", "content", input)));
 		String body;
 		try {
@@ -80,6 +77,15 @@ class OllamaAiProvider implements AiProvider {
 			throw AiException.badOutput();
 		}
 		return response;
+	}
+
+	/**
+	 * How much text the model can hold at once. Ollama reserves memory for all of it, so we ask for
+	 * what this request needs. A token is about 4 letters of English; 3 leaves some room.
+	 */
+	static int contextTokens(String instructions, String input) {
+		int needed = (instructions.length() + input.length()) / 3 + MAX_ANSWER_TOKENS;
+		return Math.ceilDiv(needed, 1024) * 1024;
 	}
 
 	private <T> T parse(String text, Class<T> type) {
