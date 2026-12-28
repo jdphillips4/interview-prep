@@ -7,6 +7,7 @@ import com.interviewprep.common.ApiError;
 import com.interviewprep.common.ApiException;
 import com.interviewprep.skill.SkillCatalog;
 import com.interviewprep.task.TaskQueue;
+import com.interviewprep.usage.DailyLimits;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -29,12 +30,15 @@ public class DeckService {
 
 	private final SkillCatalog skills;
 
+	private final DailyLimits limits;
+
 	private final JsonMapper json;
 
-	DeckService(CardStore cards, TaskQueue queue, SkillCatalog skills, JsonMapper json) {
+	DeckService(CardStore cards, TaskQueue queue, SkillCatalog skills, DailyLimits limits, JsonMapper json) {
 		this.cards = cards;
 		this.queue = queue;
 		this.skills = skills;
+		this.limits = limits;
 		this.json = json;
 	}
 
@@ -52,12 +56,16 @@ public class DeckService {
 			return;
 		}
 		// Always locking in the same order means two users can't block each other forever.
+		int started = 0;
 		for (DeckSkill skill : wanted.stream().sorted(Comparator.comparingLong(DeckSkill::id)).toList()) {
 			Payload payload = CardGenerationTask.payloadFor(userId, skill);
-			if (cards.countGenerated(payload.skillId(), payload.ownerId()) < CardGenerator.MIN_CARDS) {
-				queue.enqueue(CardGenerationTask.TYPE, payload.key(), json.writeValueAsString(payload));
+			if (cards.countGenerated(payload.skillId(), payload.ownerId()) < CardGenerator.MIN_CARDS
+					&& queue.enqueue(CardGenerationTask.TYPE, payload.key(), json.writeValueAsString(payload))) {
+				started++;
 			}
 		}
+		// Only work this user started counts. Cards that exist or are already being made are free.
+		limits.useCards(userId, started);
 		cards.addToDeck(userId, wanted.stream().map(DeckSkill::id).toList());
 	}
 

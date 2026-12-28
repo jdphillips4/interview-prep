@@ -19,6 +19,11 @@ public class AiException extends TaskException {
 		return new AiException("ai_status_" + status, status == 429 || status == 408 || status >= 500, null);
 	}
 
+	/** The AI declined to answer. Asking the same thing again costs money and won't help. */
+	static AiException refused() {
+		return new AiException("ai_refused", false, null);
+	}
+
 	/** The answer wasn't in the format we asked for. The next answer may be fine. */
 	static AiException badOutput() {
 		return new AiException("ai_bad_output", true, null);

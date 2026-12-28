@@ -34,12 +34,13 @@ public class TaskQueue {
 
 	/**
 	 * Adds a task, or restarts it if it failed. If it's already waiting, running or done, it isn't
-	 * changed, but its row stays locked until the caller's transaction ends. Must run in the caller's transaction, so the task and the data it's about are saved
-	 * together or not at all.
+	 * changed, but its row stays locked until the caller's transaction ends. Must run in the caller's
+	 * transaction, so the task and the data it's about are saved together or not at all.
+	 * @return whether this added or restarted the task
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void enqueue(String type, String idempotencyKey, String payload) {
-		jdbc.sql("""
+	public boolean enqueue(String type, String idempotencyKey, String payload) {
+		return jdbc.sql("""
 				INSERT INTO tasks (type, payload, idempotency_key, status, run_after, created_at)
 				VALUES (:type, :payload::jsonb, :key, 'PENDING', :now, :now)
 				ON CONFLICT (idempotency_key) DO UPDATE
@@ -50,7 +51,7 @@ public class TaskQueue {
 			.param("payload", payload)
 			.param("key", idempotencyKey)
 			.param("now", now())
-			.update();
+			.update() == 1;
 	}
 
 	/** The status of each task that exists, by idempotency key. */

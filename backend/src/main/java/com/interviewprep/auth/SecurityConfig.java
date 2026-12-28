@@ -37,11 +37,22 @@ class SecurityConfig {
 				.permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login")
 				.permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/health")
+				.permitAll()
 				// Private by default: a new endpoint needs login unless it's listed above.
+				.requestMatchers("/api/**")
+				.authenticated()
+				// The React app itself, which holds no private data.
+				.requestMatchers(HttpMethod.GET, "/**")
+				.permitAll()
 				.anyRequest()
 				.authenticated())
 			// Puts a token in a cookie that our React app reads and sends back in a header.
 			.csrf(CsrfConfigurer::spa)
+			// Browsers may only load code and data from our own site, and nobody may put it in a frame.
+			.headers((headers) -> headers.contentSecurityPolicy((policy) -> policy
+				.policyDirectives("default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
+						+ "frame-ancestors 'none'")))
 			.securityContext((context) -> context.securityContextRepository(contexts))
 			.logout((logout) -> logout.logoutUrl("/api/auth/logout")
 				.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))

@@ -7,7 +7,10 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class InterviewPrepApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(InterviewPrepApplication.class, args);
+		SpringApplication app = new SpringApplication(InterviewPrepApplication.class);
+		// Hosts give one DATABASE_URL. Settings such as DB_HOST still win if they're set too.
+		app.setDefaultProperties(DatabaseUrl.toSettings(System.getenv("DATABASE_URL")));
+		app.run(args);
 	}
 
 }

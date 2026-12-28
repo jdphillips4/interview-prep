@@ -4,6 +4,7 @@ import com.interviewprep.card.CardProgress;
 import com.interviewprep.card.DeckService;
 import com.interviewprep.common.ApiError;
 import com.interviewprep.common.ApiException;
+import com.interviewprep.usage.DailyLimits;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -26,12 +27,15 @@ public class JobService {
 
 	private final DeckService decks;
 
+	private final DailyLimits limits;
+
 	JobService(JobRepository jobs, JobSkillStore jobSkills, SkillExtractionTask extraction, DeckService decks,
-			Clock clock) {
+			DailyLimits limits, Clock clock) {
 		this.jobs = jobs;
 		this.jobSkills = jobSkills;
 		this.extraction = extraction;
 		this.decks = decks;
+		this.limits = limits;
 		this.clock = clock;
 	}
 
@@ -42,6 +46,7 @@ public class JobService {
 			throw new ApiException(HttpStatus.CONFLICT, ApiError.of("job_limit_reached",
 					"You can save up to " + MAX_JOBS_PER_USER + " jobs. Delete one to add another."));
 		}
+		limits.useJob(userId);
 		JobPosting job = new JobPosting(userId, request.title(), request.company(), request.description(),
 				clock.instant());
 		jobs.save(job);
@@ -82,6 +87,7 @@ public class JobService {
 	@Transactional
 	public JobResponse retry(Long userId, Long jobId) {
 		if (jobs.changeStatus(jobId, userId, JobStatus.FAILED, JobStatus.PROCESSING) == 1) {
+			limits.useRetry(userId);
 			extraction.enqueue(jobId, userId);
 		}
 		else if (jobs.changeStatus(jobId, userId, JobStatus.READY, JobStatus.READY) == 1) {
