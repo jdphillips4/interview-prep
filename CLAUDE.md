@@ -54,7 +54,7 @@ Read `SPEC.md` before starting work. It is the full brief. If the code and the s
 
 Fill these in during milestone 0 and keep them current.
 
-- Start the database:
-- Run the backend:
-- Run the frontend:
-- Run all tests:
+- Start the database: `docker compose up -d --wait`
+- Run the backend: `cd backend && ./mvnw spring-boot:run`
+- Run the frontend: `cd frontend && npm run dev` (run `npm ci` first on a fresh clone)
+- Run all tests (Docker must be running): `(cd backend && ./mvnw verify)` and `(cd frontend && npm run lint && npm test && npm run build)`

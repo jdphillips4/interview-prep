@@ -99,6 +99,7 @@ Index at least `user_cards(user_id, due_at)`, `tasks(status, run_after)`, and `j
 | POST | `/api/auth/signup`, `/login`, `/logout` | Accounts |
 | GET | `/api/me` | Current user |
 | PUT, GET, DELETE | `/api/resume` | Resume text |
+| GET | `/api/skills` | List all known skills |
 | POST | `/api/jobs` | Save a job; returns 202 and starts extraction |
 | GET | `/api/jobs`, `/api/jobs/{id}` | List and detail, including status |
 | DELETE | `/api/jobs/{id}` | Remove a job |
