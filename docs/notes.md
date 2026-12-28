@@ -6,7 +6,7 @@ A plain-language reference for how this project works and why. Updated at each s
 
 Paste a job description and your resume. The app finds the skills the job needs, shows which ones your resume is missing, and builds flashcards to study them.
 
-**Built so far (milestone 0, in progress):** a Postgres database with a `skills` table, a Spring Boot API that lists the skills, and a React page that shows them.
+**Built so far:** accounts (sign up, log in, log out), a `skills` table, and a page that lists the skills to logged-in users.
 
 ```text
 Browser -> Vite dev server (5173) -> Spring Boot (8080) -> Postgres in Docker (5433)
@@ -52,7 +52,38 @@ SkillController -> SkillService -> SkillRepository -> Postgres
 - **`@SpringBootApplication`:** tells Spring to scan our package for classes and configure what it finds. The web dependency is why a Tomcat server starts.
 - **`open-in-view=false`:** closes the database session when the service finishes, so controllers can't trigger hidden queries.
 
+## Accounts and security
+
+What happens when you log in:
+
+```text
+POST /api/auth/login
+  -> Spring Security filters   is the CSRF token right?
+  -> AuthController            is the input valid?
+  -> AuthService               too many attempts? right password?
+  -> LoginSessions             new session id, remember the user
+  <- Set-Cookie: JSESSIONID    the browser sends this from now on
+```
+
+- **Authentication and authorization:** authentication is who you are (login). Authorization is what you're allowed to do (you may only see your own data).
+- **Filter chain:** checks that every request passes through before it reaches a controller. `SecurityConfig` sets it up. Every URL needs login unless it's listed as public, so forgetting to protect a new endpoint fails safe.
+- **Session cookie:** after login, the server remembers you in memory under a random id and puts that id in the `JSESSIONID` cookie. The browser sends it with every request.
+  - `HttpOnly`: JavaScript can't read it, so an injected script can't steal it.
+  - `SameSite=Lax`: other websites can't send it along with a POST.
+  - `Secure`: only sent over HTTPS. Off for localhost, and must be on in production.
+- **CSRF (cross-site request forgery):** another website makes your browser send a request to our app, and your cookie goes with it. To stop this, the server puts a random token in a second cookie, `XSRF-TOKEN`. Our React code copies it into a header. Another website can't read our cookies, so it can't produce the header.
+- **Password hashing:** we store a one-way bcrypt hash, never the password. bcrypt is slow on purpose, which makes guessing from a stolen database expensive. It also adds a random salt, so two people with the same password get different hashes.
+- **bcrypt's 72-byte limit:** it can't use anything past 72 bytes, so we reject longer passwords. Accented letters and emoji take more than one byte.
+- **Session fixation:** an attacker gets you to use a session id they already know, then waits for you to log in. We change the id at login, so the old one is worthless.
+- **Same error for a wrong password and an unknown email:** otherwise the login page would reveal who has an account. Spring also does the hashing work for unknown emails, so timing doesn't reveal it either.
+- **Rate limiting:** 5 login attempts per account and address every 15 minutes, and 50 signups and logins per address. Attempts are counted before checking the password, so sending many at once doesn't get past the limit.
+- **Principal:** Spring's word for the logged-in user. `@AuthenticationPrincipal CurrentUser user` hands it to a controller. It comes from the session, never from the request, so nobody can ask to be someone else.
+- **Bean validation:** rules such as `@Email` and `@Size` on a request record. `@Valid` makes Spring check them before our method runs.
+- **`@RestControllerAdvice`:** one class that turns exceptions into responses. Ours makes every error the same JSON shape: `code`, `message` and `fields`.
+- **Injecting a `Clock`:** code asks a `Clock` for the time instead of calling `Instant.now()`. Tests pass in a fake one and jump forward 15 minutes instantly.
+
 ## React and the frontend
+
 
 - **Component:** a function that returns what to show on screen. `App` is our first one. The HTML-like syntax is called JSX.
 - **Props:** the inputs a parent passes to a component, like arguments to a function.
@@ -61,6 +92,12 @@ SkillController -> SkillService -> SkillRepository -> Postgres
 - **`key`:** in a list, tells React which item is which between renders. We use the skill's `id`.
 - **TanStack Query (`useQuery`):** loads server data and tracks whether it's loading, failed or ready, so we don't manage that by hand. `queryKey` names the data in the cache and `queryFn` fetches it.
 - **`QueryClientProvider`:** wraps the app in `main.tsx` and shares one cache with every component inside it.
+- **Mutation (`useMutation`):** TanStack Query's tool for requests that change something, such as logging in. It tracks whether the request is running or failed.
+- **State (`useState`):** a value a component remembers between renders. Calling its setter renders the component again. In `AuthForm`, the email and password inputs show what's in state, and typing updates the state. That's called a controlled input.
+- **React Router:** shows a different component for each URL without reloading the page.
+- **`RequireLogin` and `Outlet`:** `RequireLogin` wraps the private pages. `Outlet` marks where the page goes. This only decides what to show. The real protection is on the server, because anyone can change code running in their own browser.
+- **Who is logged in:** stored in one place, the `['me']` entry in the query cache. Logging in fills it, logging out sets it to `null`, and the pages react to it. If any request finds the session has ended, `queryClient.ts` sets it to `null` too.
+- **Clearing the cache at logout:** otherwise the next person to log in on that computer could briefly see the last person's data.
 - **`response.ok`:** `fetch` only fails by itself on network problems. A 500 still counts as a response, so `fetchSkills` checks for it and throws an error.
 - **Vite:** runs the frontend in development, updates the browser when a file is saved, and builds the final files for production.
 - **Proxy:** in development, React is on port 5173 and Spring Boot is on 8080. Vite passes any `/api` request on to Spring Boot, so the browser only sees one address.
@@ -91,9 +128,14 @@ SkillController -> SkillService -> SkillRepository -> Postgres
 |---|---|
 | Real Postgres in tests, not H2 | The task queue will rely on Postgres features that a substitute may not copy exactly |
 | Unique skill names enforced by the database | Application checks alone can miss two requests at the same time |
+| Session cookies, not JWTs | Logging out really ends the login, and scripts can't read the cookie |
 | Vite proxy, not CORS setup | Matches production, where Spring Boot will serve the React files from one origin |
 
 ## Known limits
 
 - `fetchSkills` trusts that the API returns the shape in the `Skill` type. TypeScript types don't exist when the app runs, so nothing checks the JSON. The frontend type and the backend `SkillResponse` must be changed together.
+- Sessions and rate limits live in the server's memory. A restart logs everyone out and resets the limits, and a second server wouldn't share them. Revisit at deployment (milestone 5).
+- Rate limits use the visitor's network address. Behind a hosting provider's proxy, every visitor could appear to have the same one, so milestone 5 must configure this. `SESSION_COOKIE_SECURE` must be turned on then too.
+- Signup says when an email is already registered. Hiding that needs a confirmation email, which isn't in version 1.
+- There's no password reset, because that also needs email.
 - Skill names are case-sensitive, so "Java" and "java" would count as different skills. Handle this in milestone 3, when the AI starts suggesting names.
