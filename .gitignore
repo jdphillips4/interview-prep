@@ -20,3 +20,6 @@ coverage/
 *.iml
 .vscode/
 .DS_Store
+
+# Private study notes
+interview-review.md
