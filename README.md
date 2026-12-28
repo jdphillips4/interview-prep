@@ -2,7 +2,7 @@
 
 Paste a job description and your resume, and get flashcards for the skills you're missing.
 
-**Status:** early development. So far, you can create an account and save job descriptions and a resume. Skill extraction is next. The full plan is in [SPEC.md](SPEC.md).
+**Status:** early development. So far, you can create an account, save job descriptions and a resume, and see the skills an AI finds in each job. The full plan is in [SPEC.md](SPEC.md).
 
 ## Stack
 
@@ -39,7 +39,9 @@ You need Java 25, Node 24 and Docker.
 
 4. Open http://localhost:5173.
 
-The defaults work without any setup. To change the database settings, copy `.env.example` to `.env` and edit it.
+The defaults work without any setup, with a fake AI that only matches keywords. To use a real model, install [Ollama](https://ollama.com), run `ollama pull qwen3:4b-instruct`, and set `AI_PROVIDER=ollama`. It needs about 4 GB of free memory.
+
+ To change the database settings, copy `.env.example` to `.env` and edit it.
 
 ## Run the tests
 
@@ -49,6 +51,8 @@ Docker must be running, because the backend tests start their own temporary Post
 (cd backend && ./mvnw verify)
 (cd frontend && npm run lint && npm test && npm run build)
 ```
+
+To check that crashes lose no work, `python3 scripts/crash_test.py` kills the running app over and over while it processes jobs. Package the backend first.
 
 ## More
 
