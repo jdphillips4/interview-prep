@@ -77,6 +77,14 @@ SkillController -> SkillService -> SkillRepository -> Postgres
 - **Mock:** a stand-in used in tests. Frontend tests replace `fetch`, so they can produce a server error on demand and don't need the backend.
 - **React Testing Library:** finds things the way a user would, such as "the heading called Interview Prep", not by CSS class.
 
+## CI (GitHub Actions)
+
+- **CI (continuous integration):** GitHub runs our checks on a clean machine for every pull request and every push to `main`. This catches things that only work on one laptop, such as a file someone forgot to commit.
+- **Workflow, job and step:** `.github/workflows/ci.yml` is the workflow. It has two jobs, `backend` and `frontend`, which run at the same time on separate machines. Each job is a list of steps, and a failed step fails the job.
+- **`npm ci`:** installs the exact versions in `package-lock.json`, and fails if that file doesn't match `package.json`. `npm install` may change the lockfile instead.
+- **`./mvnw` (Maven wrapper):** a script in the repo that downloads the right Maven version, so nobody has to install Maven.
+- **Read-only permissions:** the workflow can read the code but not change the repo, which limits the damage if a tool it uses is compromised.
+
 ## Decisions
 
 | Decision | Why |
