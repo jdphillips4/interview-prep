@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Job, JobSkill } from '../api/jobs'
 import { ana, errorResponse, job, notFound, openApp, server } from '../test/fakeServer'
 
 beforeEach(() => {
@@ -9,6 +10,24 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
 })
+
+const java: JobSkill = {
+  id: 1,
+  name: 'Java',
+  category: 'Language',
+  importance: 'REQUIRED',
+  evidence: 'Must know Java',
+  cardCount: 5,
+  cardStatus: 'READY',
+}
+const docker: JobSkill = {
+  ...java,
+  id: 2,
+  name: 'Docker',
+  category: 'Tool',
+  importance: 'NICE_TO_HAVE',
+  evidence: 'Docker a plus',
+}
 
 const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
@@ -108,13 +127,7 @@ test('shows progress, then the skills when they are ready', async () => {
     return Response.json(
       requests < 3
         ? { ...job, status: 'PROCESSING' }
-        : {
-            ...job,
-            skills: [
-              { id: 1, name: 'Java', category: 'Language', importance: 'REQUIRED', evidence: 'Must know Java' },
-              { id: 2, name: 'Docker', category: 'Tool', importance: 'NICE_TO_HAVE', evidence: 'Docker a plus' },
-            ],
-          },
+        : { ...job, status: 'READY', skills: [java, docker] },
     )
   }
   openApp('/jobs/7')
@@ -132,12 +145,85 @@ test('shows progress, then the skills when they are ready', async () => {
   expect(requests).toBe(3)
 })
 
-test('says so when no skills were found', async () => {
+test('asks for skills when none were found', async () => {
   server.routes['GET /api/jobs/7'] = () => Response.json(job)
 
   openApp('/jobs/7')
 
-  expect(await screen.findByText(/didn't find any technical skills/)).toBeInTheDocument()
+  expect(await screen.findByText('Add the skills this job asks for.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Confirm and make cards' })).toBeDisabled()
+})
+
+test('lets the user correct the skills, then shows card progress', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  let current: Job = { ...job, skills: [java, docker] }
+  server.routes['GET /api/jobs/7'] = () => Response.json(current)
+  server.routes['PUT /api/jobs/7/skills'] = () => {
+    current = { ...job, status: 'READY', skills: [{ ...docker, cardCount: 0, cardStatus: 'GENERATING' }] }
+    return Response.json(current)
+  }
+  openApp('/jobs/7')
+  await screen.findByRole('heading', { name: 'Check the skills' })
+
+  click('Remove Java')
+  fireEvent.change(screen.getByLabelText('Importance of Docker'), { target: { value: 'REQUIRED' } })
+  fill('Add a skill', '  SQL ')
+  click('Add')
+  fill('Add a skill', 'docker') // Already listed, so it's ignored.
+  click('Add')
+  click('Confirm and make cards')
+
+  expect(await screen.findByText(/Making cards…/)).toBeInTheDocument()
+  const put = server.fetch.mock.calls.find(([, init]) => init?.method === 'PUT')
+  expect(put?.[1]?.body).toBe(
+    JSON.stringify({
+      skills: [
+        { name: 'Docker', importance: 'REQUIRED' },
+        { name: 'SQL', importance: 'REQUIRED' },
+      ],
+    }),
+  )
+
+  current = { ...current, skills: [{ ...docker, cardCount: 5, cardStatus: 'READY' }] }
+  await act(() => vi.advanceTimersByTimeAsync(2100))
+  expect(screen.getByText(/5 cards/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: "Review this job's cards" })).toHaveAttribute('href', '/review?jobId=7')
+})
+
+test('keeps the edits when confirming fails', async () => {
+  server.routes['GET /api/jobs/7'] = () => Response.json({ ...job, skills: [java, docker] })
+  server.routes['PUT /api/jobs/7/skills'] = () => errorResponse(500, 'internal_error', 'Something went wrong.')
+  openApp('/jobs/7')
+  await screen.findByRole('heading', { name: 'Check the skills' })
+
+  click('Remove Java')
+  click('Confirm and make cards')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.')
+  expect(screen.queryByText('Java')).not.toBeInTheDocument()
+  expect(screen.getByText('Docker')).toBeInTheDocument()
+})
+
+test('can edit skills again after confirming', async () => {
+  server.routes['GET /api/jobs/7'] = () => Response.json({ ...job, status: 'READY', skills: [java] })
+  openApp('/jobs/7')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit skills' }))
+
+  expect(screen.getByRole('button', { name: 'Remove Java' })).toBeInTheDocument()
+})
+
+test('retries cards that failed', async () => {
+  server.routes['GET /api/jobs/7'] = () =>
+    Response.json({ ...job, status: 'READY', skills: [{ ...java, cardCount: 0, cardStatus: 'FAILED' }] })
+  server.routes['POST /api/jobs/7/retry'] = () =>
+    Response.json({ ...job, status: 'READY', skills: [{ ...java, cardCount: 0, cardStatus: 'GENERATING' }] })
+  openApp('/jobs/7')
+  expect(await screen.findByRole('alert')).toHaveTextContent("couldn't make some of the cards")
+
+  click('Try again')
+
+  expect(await screen.findByText(/Making cards…/)).toBeInTheDocument()
 })
 
 test('retries a failed job', async () => {

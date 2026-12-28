@@ -6,7 +6,7 @@ import { jobsKey, pollInterval } from './jobKeys'
 
 const statusLabels: Record<JobStatus, string> = {
   PROCESSING: 'Finding skills…',
-  NEEDS_REVIEW: 'Skills found',
+  NEEDS_REVIEW: 'Check the skills',
   READY: 'Ready',
   FAILED: 'Needs a retry',
 }

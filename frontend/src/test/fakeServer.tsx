@@ -50,6 +50,7 @@ beforeEach(() => {
   server.routes = {
     'GET /api/me': notLoggedIn,
     'GET /api/jobs': () => Response.json([]),
+    'GET /api/skills': () => Response.json([]),
   }
 })
 

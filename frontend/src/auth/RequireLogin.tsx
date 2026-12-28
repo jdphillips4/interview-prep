@@ -25,6 +25,7 @@ export function RequireLogin() {
     <>
       <nav>
         <NavLink to="/">Jobs</NavLink>
+        <NavLink to="/review">Review</NavLink>
         <NavLink to="/resume">Resume</NavLink>
         <NavLink to="/skills">Skills</NavLink>
         <NavLink to="/account">Account</NavLink>
