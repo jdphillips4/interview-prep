@@ -6,7 +6,7 @@ A plain-language reference for how this project works and why. Updated at each s
 
 Paste a job description and your resume. The app finds the skills the job needs, shows which ones your resume is missing, and builds flashcards to study them.
 
-**Built so far:** accounts (sign up, log in, log out), a `skills` table, and a page that lists the skills to logged-in users.
+**Built so far:** accounts, saving job descriptions and a resume, and deleting any of it. The skills table exists but isn't connected to jobs yet.
 
 ```text
 Browser -> Vite dev server (5173) -> Spring Boot (8080) -> Postgres in Docker (5433)
@@ -82,7 +82,22 @@ POST /api/auth/login
 - **`@RestControllerAdvice`:** one class that turns exceptions into responses. Ours makes every error the same JSON shape: `code`, `message` and `fields`.
 - **Injecting a `Clock`:** code asks a `Clock` for the time instead of calling `Instant.now()`. Tests pass in a fake one and jump forward 15 minutes instantly.
 
+## Private data
+
+- **Ownership check:** every query for jobs and resumes includes the user's id: `findByIdAndUserId`. The id comes from the session. `JobRepository` extends the empty `Repository` type instead of `JpaRepository`, so a `findById` that skips the check doesn't exist.
+- **404, not 403, for other people's data:** 403 means "it exists, but you can't have it", which already gives something away. 404 looks the same as a job that was never there.
+- **IDOR (insecure direct object reference):** the name for the bug this prevents, where changing the number in `/api/jobs/7` shows you someone else's job. The two-user tests check for it.
+- **Foreign key with `ON DELETE CASCADE`:** a foreign key makes `user_id` point to a real user. Cascade means deleting the user also deletes their jobs and resume, so no code can forget to.
+- **Sessions of deleted accounts:** if you delete your account on a laptop, your phone may still be logged in. `DeletedAccountFilter` checks on each request that the account still exists. It costs one quick query.
+- **Upsert:** "insert, or update if it's already there" in one statement (`INSERT ... ON CONFLICT DO UPDATE`). With separate steps, two saves at once could both see no resume and both try to insert.
+- **Transaction (`@Transactional`):** a group of database steps that all succeed or all get undone.
+- **Projection:** loading only the columns you need. The job list skips the descriptions, which can be long.
+- **Size limits:** `RequestSizeFilter` refuses anything over 256 KB before reading it. After that, validation limits the text to 20,000 characters.
+- **Keeping private text out of the logs:** Postgres errors can quote the whole failed row, so we turned that off. Request records hide their contents in `toString()`. A test covers the Postgres part.
+- **XSS (cross-site scripting):** a pasted job description could contain a `<script>`. React shows text as text, so it never runs.
+
 ## React and the frontend
+
 
 
 - **Component:** a function that returns what to show on screen. `App` is our first one. The HTML-like syntax is called JSX.
@@ -94,6 +109,11 @@ POST /api/auth/login
 - **`QueryClientProvider`:** wraps the app in `main.tsx` and shares one cache with every component inside it.
 - **Mutation (`useMutation`):** TanStack Query's tool for requests that change something, such as logging in. It tracks whether the request is running or failed.
 - **State (`useState`):** a value a component remembers between renders. Calling its setter renders the component again. In `AuthForm`, the email and password inputs show what's in state, and typing updates the state. That's called a controlled input.
+- **Reusable components:** `TextField` and `ConfirmButton` are used on several pages, so labels, errors and "are you sure?" work the same everywhere.
+- **Conditional rendering:** a component returns different JSX depending on its data. `ConfirmButton` shows one button, or a question with two, depending on its `asking` state.
+- **Derived value:** something worked out during rendering instead of stored. On the resume page, the text box shows `draft ?? resume?.content ?? ''`: your unsaved edit if there is one, otherwise the saved resume, otherwise nothing. Storing a second copy would mean keeping both in step.
+- **Invalidating a query:** marks cached data as out of date so it loads again. After adding a job, we invalidate the job list.
+- **URL parameter:** in the route `/jobs/:jobId`, `useParams()` gives the component the `jobId` from the address.
 - **React Router:** shows a different component for each URL without reloading the page.
 - **`RequireLogin` and `Outlet`:** `RequireLogin` wraps the private pages. `Outlet` marks where the page goes. This only decides what to show. The real protection is on the server, because anyone can change code running in their own browser.
 - **Who is logged in:** stored in one place, the `['me']` entry in the query cache. Logging in fills it, logging out sets it to `null`, and the pages react to it. If any request finds the session has ended, `queryClient.ts` sets it to `null` too.
@@ -129,6 +149,8 @@ POST /api/auth/login
 | Real Postgres in tests, not H2 | The task queue will rely on Postgres features that a substitute may not copy exactly |
 | Unique skill names enforced by the database | Application checks alone can miss two requests at the same time |
 | Session cookies, not JWTs | Logging out really ends the login, and scripts can't read the cookie |
+| Repositories without a plain `findById` | Forgetting the ownership check becomes impossible instead of just unlikely |
+| No length limit on the text boxes themselves | The browser would silently cut off a long paste. An error message is clearer |
 | Vite proxy, not CORS setup | Matches production, where Spring Boot will serve the React files from one origin |
 
 ## Known limits
@@ -138,4 +160,6 @@ POST /api/auth/login
 - Rate limits use the visitor's network address. Behind a hosting provider's proxy, every visitor could appear to have the same one, so milestone 5 must configure this. `SESSION_COOKIE_SECURE` must be turned on then too.
 - Signup says when an email is already registered. Hiding that needs a confirmation email, which isn't in version 1.
 - There's no password reset, because that also needs email.
+- The limit of 50 jobs per user is checked before saving, so several saves at the same moment could go slightly over. That does no harm.
+- Leaving the resume or job form with unsaved text loses it without a warning.
 - Skill names are case-sensitive, so "Java" and "java" would count as different skills. Handle this in milestone 3, when the AI starts suggesting names.

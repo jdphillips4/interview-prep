@@ -2,7 +2,7 @@
 
 Paste a job description and your resume, and get flashcards for the skills you're missing.
 
-**Status:** early development. So far, you can create an account, log in, and see a list of skills from the database. The full plan is in [SPEC.md](SPEC.md).
+**Status:** early development. So far, you can create an account and save job descriptions and a resume. Skill extraction is next. The full plan is in [SPEC.md](SPEC.md).
 
 ## Stack
 
